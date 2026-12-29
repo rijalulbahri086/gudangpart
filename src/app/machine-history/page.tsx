@@ -2,50 +2,27 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
-import Link from 'next/link';
-import { 
-  ArrowLeft, 
-  Settings2, 
-  Search, 
-  Calendar, 
-  User, 
-  Wrench, 
-  PlusCircle, 
-  RefreshCw, 
-  Loader2, 
+import {
+  Settings2,
+  Search,
+  Calendar,
+  User,
+  Wrench,
+  PlusCircle,
+  RefreshCw,
+  Loader2,
   X,
   FileText,
   Camera,
   Image as ImageIcon,
-  Trash2
+  Trash2,
 } from 'lucide-react';
+import AppShell from '@/app/components/AppShell';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { DETAILED_MACHINE_OPTIONS } from '@/constants/machines';
+import type { UserProfile, UserSession } from '@/types/gudang';
 
-const MACHINE_OPTIONS = [
-  'Dumper',
-  'Blowing',
-  'Filling',
-  'Camera Inspection',
-  'Conveyor Buffer',
-  'Air Knife A',
-  'Air Knife B',
-  'Label A',
-  'Label B',
-  'Dasessing A',
-  'Dasessing B',
-  'Shrink Tunnel A Zona 1',
-  'Shrink Tunnel A Zona 2',
-  'Shrink Tunnel B Zona 1',
-  'Shrink Tunnel B Zona 2',
-  'Camera Label Capseal A',
-  'Camera Label Capseal B',
-  'Autopacker A',
-  'Autopacker B',
-  'Ringpack A',
-  'Ringpack B',
-  'Packing Tape',
-  'Palletizer'
-];
+const MACHINE_OPTIONS = DETAILED_MACHINE_OPTIONS;
 
 interface MachineLog {
   id: number;
@@ -64,21 +41,8 @@ interface MachineLog {
   } | null;
   stock_requests: {
     notes: string;
+    proof_image_url?: string | null;
   } | null;
-}
-
-interface UserProfile {
-  id: string;
-  full_name: string;
-  username: string;
-  role: string;
-}
-
-interface UserSession {
-  id: string;
-  email?: string;
-  name?: string;
-  role?: string;
 }
 
 export default function MachineHistoryPage() {
@@ -175,7 +139,7 @@ export default function MachineHistoryPage() {
           machine_name,
           spare_parts (name, unit, part_number),
           actor:users!actor_id (full_name, username),
-          stock_requests (notes)
+          stock_requests (notes, proof_image_url)
         `)
         .eq('type', 'KELUAR')
         .not('machine_name', 'is', null)
@@ -296,13 +260,9 @@ export default function MachineHistoryPage() {
         uploadedImageUrl = publicUrlData.publicUrl;
       }
 
-      let cleanNotes = manualNotes.trim() 
+      const cleanNotes = manualNotes.trim() 
         ? `${manualPartName.trim()} | ${manualNotes.trim()}` 
         : manualPartName.trim();
-
-      if (uploadedImageUrl) {
-        cleanNotes += ` | Foto: ${uploadedImageUrl}`;
-      }
 
       // Menggunakan selectedTechnicianId sebagai requester_id agar nama teknisi yang tampil
       const { data: reqData, error: reqErr } = await supabase
@@ -314,6 +274,7 @@ export default function MachineHistoryPage() {
             type: 'KELUAR',
             quantity: manualQty,
             notes: cleanNotes,
+            proof_image_url: uploadedImageUrl,
             status: 'APPROVED',
             machine_line: manualLine,
             machine_name: manualMachine,
@@ -365,118 +326,110 @@ export default function MachineHistoryPage() {
   const isAdmin = currentUser?.role === 'ADMIN';
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
-      {/* HEADER PAGE */}
-      <header className="max-w-6xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <Link 
-            href="/" 
-            className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-blue-600 transition mb-2"
-          >
-            <ArrowLeft className="w-4 h-4" /> Kembali ke Dashboard
-          </Link>
-          <h1 className="text-2xl md:text-3xl font-bold text-slate-800 flex items-center gap-2">
-            <Settings2 className="text-amber-500 w-8 h-8" /> Catatan Pergantian Mesin
-          </h1>
-          <p className="text-sm text-slate-500">Histori terperinci penggantian spare part per unit mesin & Line</p>
-        </div>
-
+    <AppShell
+      title="Catatan Pergantian Mesin"
+      subtitle="Histori terperinci penggantian spare part per unit mesin & Line"
+      currentUser={currentUser}
+      headerActions={
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <button 
+            <button
               type="button"
               onClick={() => {
                 clearPreview();
                 setIsManualModalOpen(true);
               }}
-              className="flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl transition shadow-sm text-sm font-semibold"
+              className="inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-3 sm:px-3.5 py-2 rounded-xl transition shadow-xs text-xs font-semibold"
             >
-              <PlusCircle className="w-4 h-4" /> Input Data Pergantian
+              <PlusCircle className="w-4 h-4" />
+              <span className="hidden sm:inline">Input Pergantian</span>
             </button>
           )}
-          
-          <button 
+          <button
             type="button"
             onClick={fetchMachineLogs}
-            className="flex items-center justify-center gap-2 bg-white border border-slate-200 p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition shadow-sm"
+            className="inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
             title="Refresh Data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
-      </header>
-
-      {/* FILTER & PENCARIAN LOG */}
-      <div className="max-w-6xl mx-auto mb-6 grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div className="relative md:col-span-2">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari sparepart, petugas, atau catatan..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-500 shadow-sm"
-          />
-        </div>
-
-        <div>
-          <select
-            value={selectedLineFilter}
-            onChange={(e) => setSelectedLineFilter(e.target.value)}
-            className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-500 shadow-sm"
-          >
-            <option value="ALL">Semua Line (Line 4 & 5)</option>
-            <option value="Line 4">Line 4</option>
-            <option value="Line 5">Line 5</option>
-          </select>
-        </div>
-
-        <div>
-          <select
-            value={selectedMachineFilter}
-            onChange={(e) => setSelectedMachineFilter(e.target.value)}
-            className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-500 shadow-sm truncate"
-          >
-            <option value="ALL">Semua Unit Mesin</option>
-            {MACHINE_OPTIONS.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* TABEL CATATAN PERGANTIAN */}
-      <main className="max-w-6xl mx-auto">
-        {loading ? (
-          <div className="text-center py-16 text-slate-500 flex flex-col items-center gap-2">
-            <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
-            <span>Memuat catatan pergantian mesin...</span>
+      }
+    >
+      <div className="space-y-4">
+        {/* FILTER & PENCARIAN LOG */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <div className="relative md:col-span-2">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari sparepart, petugas, atau catatan..."
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
-        ) : filteredLogs.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 text-slate-500 shadow-sm p-6">
-            <Settings2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="font-bold text-slate-700 text-lg mb-1">Belum Ada Catatan Pergantian</h3>
-            <p className="text-sm text-slate-400">
-              {searchQuery || selectedLineFilter !== 'ALL' || selectedMachineFilter !== 'ALL'
-                ? 'Tidak ditemukan catatan pergantian yang cocok dengan filter.'
-                : 'Belum ada histori pergantian part mesin yang terdata.'}
-            </p>
+
+          <div>
+            <select
+              value={selectedLineFilter}
+              onChange={(e) => setSelectedLineFilter(e.target.value)}
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Semua Line (Line 4 & 5)</option>
+              <option value="Line 4">Line 4</option>
+              <option value="Line 5">Line 5</option>
+            </select>
           </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold tracking-wider">
-                  <tr>
-                    <th className="py-3.5 px-4">Waktu Pergantian</th>
-                    <th className="py-3.5 px-4">Lokasi & Mesin</th>
-                    <th className="py-3.5 px-4">Part yang Diganti</th>
-                    <th className="py-3.5 px-4">Jumlah</th>
-                    <th className="py-3.5 px-4">Teknisi / Petugas</th>
-                    <th className="py-3.5 px-4">Keterangan & Bukti Foto</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+
+          <div>
+            <select
+              value={selectedMachineFilter}
+              onChange={(e) => setSelectedMachineFilter(e.target.value)}
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-500 truncate"
+            >
+              <option value="ALL">Semua Unit Mesin</option>
+              {MACHINE_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* TABEL CATATAN PERGANTIAN */}
+        <div>
+          {loading ? (
+            <div className="text-center py-16 text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
+              <span>Memuat catatan pergantian mesin...</span>
+            </div>
+          ) : filteredLogs.length === 0 ? (
+            <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 shadow-xs p-6">
+              <Settings2 className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+              <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg mb-1">Belum Ada Catatan Pergantian</h3>
+              <p className="text-sm text-slate-400">
+                {searchQuery || selectedLineFilter !== 'ALL' || selectedMachineFilter !== 'ALL'
+                  ? 'Tidak ditemukan catatan pergantian yang cocok dengan filter.'
+                  : 'Belum ada histori pergantian part mesin yang terdata.'}
+              </p>
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px] font-bold tracking-wider">
+                    <tr>
+                      <th className="py-3.5 px-4">Waktu Pergantian</th>
+                      <th className="py-3.5 px-4">Lokasi & Mesin</th>
+                      <th className="py-3.5 px-4">Part yang Diganti</th>
+                      <th className="py-3.5 px-4">Jumlah</th>
+                      <th className="py-3.5 px-4">Teknisi / Petugas</th>
+                      <th className="py-3.5 px-4">Keterangan & Bukti Foto</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
                   {filteredLogs.map((log) => {
                     const notesRaw = log.stock_requests?.notes || '';
                     const parts = notesRaw.split('|');
@@ -486,7 +439,7 @@ export default function MachineHistoryPage() {
                     const notesText = rawNotesText?.includes('Foto:') ? '' : rawNotesText;
                     
                     const photoUrlMatch = notesRaw.match(/Foto:\s*(https?:\/\/[^\s]+)/);
-                    const photoUrl = photoUrlMatch ? photoUrlMatch[1] : null;
+                    const photoUrl = log.stock_requests?.proof_image_url || (photoUrlMatch ? photoUrlMatch[1] : null);
 
                     return (
                       <tr key={log.id} className="hover:bg-slate-50/80 transition">
@@ -572,7 +525,7 @@ export default function MachineHistoryPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* MODAL INPUT DATA PERGANTIAN MANUAL (HANYA ADMIN) */}
       {isAdmin && isManualModalOpen && (
@@ -801,6 +754,7 @@ export default function MachineHistoryPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </AppShell>
   );
 }

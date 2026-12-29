@@ -1,36 +1,33 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '@/app/lib/supabase';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  Package, 
-  Search, 
-  Plus, 
-  FileSpreadsheet, 
-  UserPlus, 
-  LogOut, 
-  Inbox, 
-  Settings2, 
-  History, 
-  MessageSquare, 
-  Menu, 
-  X, 
-  Loader2, 
-  AlertTriangle, 
-  Cpu, 
-  MapPin, 
-  LayoutGrid, 
+import {
+  Package,
+  Search,
+  Plus,
+  FileSpreadsheet,
+  UserPlus,
+  MessageSquare,
+  X,
+  Loader2,
+  AlertTriangle,
+  Cpu,
+  MapPin,
+  LayoutGrid,
   List,
   RefreshCw,
   PackagePlus,
-  LogIn,
   Trash2,
-  BookOpen
+  Pencil,
+  ChevronDown,
+  Clock,
+  Layers,
+  Ban,
 } from 'lucide-react';
 
-// Import Komponen Modal & Drawer
+import AppShell from '@/app/components/AppShell';
 import PartDetailModal from '@/app/components/PartDetailModal';
 import RequestModal from '@/app/components/RequestModal';
 import EditPartModal from '@/app/components/EditPartModal';
@@ -38,58 +35,17 @@ import ImportExcelModal from '@/app/components/ImportExcelModal';
 import AddUserModal from '@/app/components/AddUserModal';
 import AddPartModal from '@/app/components/AddPartModal';
 import ChatDrawer from '@/app/components/ChatDrawer';
+import { DASHBOARD_MACHINE_FILTER_LIST } from '@/constants/machines';
+import type { SparePart, UserSession } from '@/types/gudang';
 
-const MASTER_MACHINE_LIST = [
-  'ALL',
-  'Dumper',
-  'Blowing',
-  'Filling',
-  'Camera Inspection',
-  'Conveyor Buffer',
-  'Air Knife',
-  'Label',
-  'Dasessing',
-  'Shrink Tunnel',
-  'Camera Label Capseal',
-  'Autopacker',
-  'Ringpack',
-  'Packing Tape',
-  'Palletizer',
-  'Umum / All Machine'
-];
-
-interface SparePart {
-  id: string;
-  sku: string | null;
-  part_number: string | null;
-  name: string;
-  aliases: string[] | null;
-  category: string | null;
-  area_location: string | null;
-  rack_location: string | null;
-  machine_target: string;
-  condition: 'BARU' | 'BEKAS';
-  grade: 'ORIGINAL' | 'PABRIKASI';
-  stock: number;
-  min_stock: number;
-  unit: string;
-  image_url: string | null;
-}
-
-interface UserSession {
-  id: string;
-  email?: string;
-  name?: string;
-  role?: string;
-}
+type StockFilter = 'ALL' | 'LOW' | 'OUT';
 
 export default function DashboardPage() {
-  const router = useRouter();
-  
   // Data State
   const [items, setItems] = useState<SparePart[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
+  const [pendingCount, setPendingCount] = useState<number>(0);
 
   // Tampilan State: 'GRID' (Kartu) vs 'LIST' (Tabel Ringkas)
   const [viewMode, setViewMode] = useState<'GRID' | 'LIST'>('GRID');
@@ -98,9 +54,10 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMachine, setSelectedMachine] = useState<string>('ALL');
   const [selectedCondition, setSelectedCondition] = useState<string>('ALL');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('ALL');
 
   // Modal & Drawer UI States
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState<boolean>(false);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState<boolean>(false);
@@ -110,6 +67,21 @@ export default function DashboardPage() {
   const [selectedDetailItem, setSelectedDetailItem] = useState<SparePart | null>(null);
   const [selectedEditItem, setSelectedEditItem] = useState<SparePart | null>(null);
   const [requestItem, setRequestItem] = useState<{ item: SparePart; type: 'MASUK' | 'KELUAR' } | null>(null);
+
+  const adminMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Tutup dropdown admin saat klik di luar
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target as Node)) {
+        setIsAdminMenuOpen(false);
+      }
+    };
+    if (isAdminMenuOpen) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isAdminMenuOpen]);
 
   // Sinkronisasi modal detail dengan tombol Back HP
   useEffect(() => {
@@ -136,7 +108,7 @@ export default function DashboardPage() {
     setSelectedDetailItem(null);
   };
 
-  // 1. Ambil Sesi Pengguna
+  // 1. Ambil Sesi Pengguna & Pending Requests
   const checkSession = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
@@ -146,14 +118,29 @@ export default function DashboardPage() {
         .eq('id', session.user.id)
         .maybeSingle();
 
+      const role = profile?.role || 'TEKNISI';
       setCurrentUser({
         id: session.user.id,
         email: session.user.email,
         name: profile?.full_name || profile?.username || session.user.email,
-        role: profile?.role || 'TEKNISI',
+        role,
       });
+
+      // Hitung jumlah pending request untuk badge & KPI
+      const query = supabase
+        .from('stock_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'PENDING');
+
+      const { count } =
+        role === 'ADMIN'
+          ? await query
+          : await query.eq('requester_id', session.user.id);
+
+      setPendingCount(count || 0);
     } else {
       setCurrentUser(null);
+      setPendingCount(0);
     }
   }, []);
 
@@ -180,12 +167,6 @@ export default function DashboardPage() {
     fetchSpareParts();
   }, [checkSession, fetchSpareParts]);
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setCurrentUser(null);
-    router.push('/login');
-  };
-
   // 3. Fungsi Hapus Barang (Khusus Admin)
   const handleDeletePart = async (id: string, imageUrl: string | null, name: string) => {
     if (currentUser?.role !== 'ADMIN') {
@@ -193,7 +174,9 @@ export default function DashboardPage() {
       return;
     }
 
-    const confirmDelete = window.confirm(`Apakah Anda yakin ingin menghapus "${name}" dari master data? Tindakan ini tidak dapat dibatalkan.`);
+    const confirmDelete = window.confirm(
+      `Apakah Anda yakin ingin menghapus "${name}" dari master data? Tindakan ini tidak dapat dibatalkan.`
+    );
     if (!confirmDelete) return;
 
     try {
@@ -210,11 +193,7 @@ export default function DashboardPage() {
         }
       }
 
-      const { error } = await supabase
-        .from('spare_parts')
-        .delete()
-        .eq('id', id);
-
+      const { error } = await supabase.from('spare_parts').delete().eq('id', id);
       if (error) throw error;
 
       alert('Barang berhasil dihapus dari sistem.');
@@ -225,303 +204,311 @@ export default function DashboardPage() {
     }
   };
 
+  // KPI Metrics
+  const stats = useMemo(() => {
+    let lowCount = 0;
+    let outCount = 0;
+    let totalUnits = 0;
+
+    for (const item of items) {
+      const stock = Number(item.stock) || 0;
+      const minStock = Number(item.min_stock) || 0;
+      totalUnits += stock;
+      if (stock <= 0) {
+        outCount += 1;
+      } else if (stock <= minStock) {
+        lowCount += 1;
+      }
+    }
+
+    return {
+      totalItems: items.length,
+      lowCount,
+      outCount,
+      totalUnits,
+    };
+  }, [items]);
+
   // Filter Data
-  const filteredItems = items.filter((item) => {
+  const filteredItems = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    const matchSearch =
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.part_number?.toLowerCase().includes(q) ||
-      item.sku?.toLowerCase().includes(q) ||
-      item.rack_location?.toLowerCase().includes(q) ||
-      item.aliases?.some((alias) => alias.toLowerCase().includes(q)) ||
-      false;
+    return items.filter((item) => {
+      const matchSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.part_number?.toLowerCase().includes(q) ||
+        item.sku?.toLowerCase().includes(q) ||
+        item.rack_location?.toLowerCase().includes(q) ||
+        item.aliases?.some((alias) => alias.toLowerCase().includes(q)) ||
+        false;
 
-    const matchMachine = selectedMachine === 'ALL' || item.machine_target === selectedMachine;
-    const matchCondition = selectedCondition === 'ALL' || item.condition === selectedCondition;
+      const matchMachine = selectedMachine === 'ALL' || item.machine_target === selectedMachine;
+      const matchCondition = selectedCondition === 'ALL' || item.condition === selectedCondition;
 
-    return matchSearch && matchMachine && matchCondition;
-  });
+      const stock = Number(item.stock) || 0;
+      const minStock = Number(item.min_stock) || 0;
+      const matchStock =
+        stockFilter === 'ALL' ||
+        (stockFilter === 'OUT' && stock <= 0) ||
+        (stockFilter === 'LOW' && stock > 0 && stock <= minStock);
+
+      return matchSearch && matchMachine && matchCondition && matchStock;
+    });
+  }, [items, searchQuery, selectedMachine, selectedCondition, stockFilter]);
 
   const isAdmin = currentUser?.role === 'ADMIN';
   const isLoggedIn = !!currentUser;
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* HEADER & NAVBAR */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            
-            {/* BRAND LOGO */}
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-600 text-white rounded-xl shadow-md shadow-blue-500/20">
-                <Package className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="font-bold text-slate-800 text-lg leading-none">GudangPart</h1>
-                <p className="text-[10px] text-slate-400 mt-0.5">Manajemen Stok Spare Part</p>
-              </div>
-            </div>
+  const hasActiveFilters =
+    !!searchQuery ||
+    selectedMachine !== 'ALL' ||
+    selectedCondition !== 'ALL' ||
+    stockFilter !== 'ALL';
 
-            {/* NAVIGASI DESKTOP */}
-            <div className="hidden md:flex items-center gap-2">
-              {isLoggedIn && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setIsChatOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                  >
-                    <MessageSquare className="w-4 h-4 text-blue-600" /> Diskusi Tim
-                  </button>
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedMachine('ALL');
+    setSelectedCondition('ALL');
+    setStockFilter('ALL');
+  };
 
-                  <Link
-                    href="/my-requests"
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                  >
-                    <Inbox className="w-4 h-4 text-blue-600" /> Request Saya
-                  </Link>
-                </>
-              )}
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      {isLoggedIn && (
+        <button
+          type="button"
+          onClick={() => setIsChatOpen(true)}
+          className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition"
+        >
+          <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <span>Diskusi</span>
+        </button>
+      )}
 
-              <Link
-                href="/machine-history"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-              >
-                <Settings2 className="w-4 h-4 text-amber-500" /> Pergantian Mesin
-              </Link>
+      {isAdmin && (
+        <>
+          <button
+            type="button"
+            onClick={() => setIsAddPartModalOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow-sm shadow-blue-600/20"
+          >
+            <PackagePlus className="w-4 h-4" />
+            <span className="hidden sm:inline">Tambah Barang</span>
+          </button>
 
-              <Link
-                href="/machine-manuals"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-              >
-                <BookOpen className="w-4 h-4 text-emerald-600" /> Manual Book Mesin
-              </Link>
+          <div className="relative hidden lg:block" ref={adminMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsAdminMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+            >
+              <span>Kelola</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
 
-              <Link
-                href="/stock-logs"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-              >
-                <History className="w-4 h-4 text-indigo-600" /> Audit Log
-              </Link>
-
-              {isAdmin && (
-                <>
-                  <Link
-                    href="/admin/requests"
-                    className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition shadow-sm"
-                  >
-                    <Inbox className="w-4 h-4" /> Kelola Request
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAddPartModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition shadow-sm"
-                  >
-                    <PackagePlus className="w-4 h-4" /> Tambah Barang
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsImportModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition shadow-sm"
-                  >
-                    <FileSpreadsheet className="w-4 h-4" /> Import Excel
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAddUserModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-semibold transition shadow-sm"
-                  >
-                    <UserPlus className="w-4 h-4" /> Tambah User
-                  </button>
-                </>
-              )}
-
-              {currentUser ? (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition ml-2"
-                  title="Keluar"
-                >
-                  <LogOut className="w-5 h-5" />
-                </button>
-              ) : (
-                <Link
-                  href="/login"
-                  className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition ml-2 shadow-sm"
-                >
-                  <LogIn className="w-4 h-4" /> Login
-                </Link>
-              )}
-            </div>
-
-            {/* HAMBURGER MOBILE */}
-            <div className="flex md:hidden items-center gap-2">
-              {isLoggedIn && (
-                <button
-                  type="button"
-                  onClick={() => setIsChatOpen(true)}
-                  className="p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition"
-                >
-                  <MessageSquare className="w-5 h-5 text-blue-600" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition"
-              >
-                {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* DROPDOWN HAMBURGER MENU MOBILE */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-100 bg-white px-4 pt-2 pb-4 space-y-1 shadow-xl">
-            {isAdmin && (
-              <>
-                <Link
-                  href="/admin/requests"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 transition mb-1"
-                >
-                  <Inbox className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Kelola & Approve Request</span>
-                </Link>
-
+            {isAdminMenuOpen && (
+              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50">
                 <button
                   type="button"
                   onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    setIsAddPartModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition mb-1"
-                >
-                  <PackagePlus className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>Tambah Master Barang Baru</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
+                    setIsAdminMenuOpen(false);
                     setIsImportModalOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition mb-1"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Import & Sinkronkan Excel</span>
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>Import Excel</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => {
-                    setIsMobileMenuOpen(false);
+                    setIsAdminMenuOpen(false);
                     setIsAddUserModalOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition mb-2"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                 >
-                  <UserPlus className="w-4 h-4 text-slate-600 shrink-0" />
-                  <span>Tambah Pengguna Baru</span>
+                  <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Tambah Pengguna</span>
                 </button>
-              </>
-            )}
-
-            {isLoggedIn && (
-              <Link
-                href="/my-requests"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-              >
-                <Inbox className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Riwayat Request Saya</span>
-              </Link>
-            )}
-
-            <Link
-              href="/machine-manuals"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-            >
-              <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Manual Book Mesin</span>
-            </Link>
-
-            <Link
-              href="/machine-history"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-            >
-              <Settings2 className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>Catatan Pergantian Mesin</span>
-            </Link>
-
-            <Link
-              href="/stock-logs"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-            >
-              <History className="w-4 h-4 text-indigo-600 shrink-0" />
-              <span>Audit Log Stok</span>
-            </Link>
-
-            {currentUser ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition border-t border-slate-100 mt-2 pt-3"
-              >
-                <LogOut className="w-4 h-4 shrink-0" />
-                <span>Keluar dari Akun</span>
-              </button>
-            ) : (
-              <Link
-                href="/login"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition mt-2"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Login Aplikasi</span>
-              </Link>
+              </div>
             )}
           </div>
-        )}
-      </header>
+        </>
+      )}
+    </div>
+  );
 
-      {/* MAIN CONTENT */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-4">
-        {/* BARIS PENCARIAN & FILTER */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="relative md:col-span-2">
+  const mobileExtraActions = isAdmin ? (
+    <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        onClick={() => setIsImportModalOpen(true)}
+        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+      >
+        <FileSpreadsheet className="w-4 h-4" /> Import Excel
+      </button>
+      <button
+        type="button"
+        onClick={() => setIsAddUserModalOpen(true)}
+        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
+      >
+        <UserPlus className="w-4 h-4" /> Tambah User
+      </button>
+    </div>
+  ) : undefined;
+
+  return (
+    <AppShell
+      title="Katalog Spare Part"
+      subtitle="Pantau ketersediaan stok, lokasi rak, dan pengambilan part mesin"
+      currentUser={currentUser}
+      pendingCount={pendingCount}
+      headerActions={headerActions}
+      mobileExtraActions={mobileExtraActions}
+      onOpenChat={() => setIsChatOpen(true)}
+    >
+      <div className="space-y-5">
+        {/* KPI SUMMARY STRIP */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setStockFilter('ALL')}
+            className={`text-left p-4 rounded-2xl border transition ${
+              stockFilter === 'ALL'
+                ? 'bg-white dark:bg-slate-900 border-blue-500/60 dark:border-blue-500/50 shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Total Katalog
+              </span>
+              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+              {stats.totalItems}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {stats.totalUnits.toLocaleString('id-ID')} total unit tersimpan
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStockFilter((prev) => (prev === 'LOW' ? 'ALL' : 'LOW'))}
+            className={`text-left p-4 rounded-2xl border transition ${
+              stockFilter === 'LOW'
+                ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-500/70 shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700/60'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Stok Menipis
+              </span>
+              <AlertTriangle className="w-4 h-4 text-amber-500" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400">
+              {stats.lowCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {stockFilter === 'LOW' ? 'Filter aktif (klik reset)' : 'Klik untuk filter cepat'}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStockFilter((prev) => (prev === 'OUT' ? 'ALL' : 'OUT'))}
+            className={`text-left p-4 rounded-2xl border transition ${
+              stockFilter === 'OUT'
+                ? 'bg-rose-50/70 dark:bg-rose-500/10 border-rose-500/70 shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/60'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Stok Habis
+              </span>
+              <Ban className="w-4 h-4 text-rose-500" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400">
+              {stats.outCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {stockFilter === 'OUT' ? 'Filter aktif (klik reset)' : 'Perlu restock segera'}
+            </p>
+          </button>
+
+          {isLoggedIn ? (
+            <Link
+              href={isAdmin ? '/admin/requests' : '/my-requests'}
+              className="p-4 rounded-2xl border bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {isAdmin ? 'Menunggu Approval' : 'Request Pending'}
+                </span>
+                <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              </div>
+              <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                {pendingCount}
+              </p>
+              <p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium mt-0.5">
+                {isAdmin ? 'Buka antrean approval →' : 'Lihat status pengajuan →'}
+              </p>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="p-4 rounded-2xl border bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Akses Teknisi
+                </span>
+                <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              </div>
+              <p className="mt-2 text-base font-bold text-slate-900 dark:text-white">
+                Mode Baca
+              </p>
+              <p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium mt-1">
+                Login untuk ambil part →
+              </p>
+            </Link>
+          )}
+        </section>
+
+        {/* FILTER & SEARCH BAR */}
+        <section className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            <div className="relative md:col-span-6">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama barang, PN, SKU, lokasi rak..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 transition"
+                placeholder="Cari nama barang, part number, SKU, alias, atau lokasi rak..."
+                className="w-full pl-10 pr-9 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500 transition"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  title="Hapus pencarian"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
-            <div>
+            <div className="md:col-span-3">
               <select
                 value={selectedMachine}
                 onChange={(e) => setSelectedMachine(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition truncate"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-500 transition truncate"
               >
-                {MASTER_MACHINE_LIST.map((m) => (
+                {DASHBOARD_MACHINE_FILTER_LIST.map((m) => (
                   <option key={m} value={m}>
                     {m === 'ALL' ? 'Semua Mesin Target' : m}
                   </option>
@@ -529,11 +516,11 @@ export default function DashboardPage() {
               </select>
             </div>
 
-            <div>
+            <div className="md:col-span-3">
               <select
                 value={selectedCondition}
                 onChange={(e) => setSelectedCondition(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-500 transition"
               >
                 <option value="ALL">Semua Kondisi</option>
                 <option value="BARU">Kondisi: BARU</option>
@@ -541,104 +528,132 @@ export default function DashboardPage() {
               </select>
             </div>
           </div>
-        </div>
 
-        {/* CONTROL BAR: TOTAL ITEM & TOGGLE MODE */}
-        <div className="flex items-center justify-between gap-2 px-1 py-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700">Katalog Barang</span>
-            <span className="bg-slate-200 text-slate-700 text-[11px] font-bold px-2 py-0.5 rounded-full">
-              {filteredItems.length} Item
-            </span>
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Menampilkan <b className="text-slate-900 dark:text-white tabular-nums">{filteredItems.length}</b> dari {items.length} item
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  Reset filter
+                </button>
+              )}
+            </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={fetchSpareParts}
-              className="p-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl transition shadow-sm"
-              title="Refresh Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-
-            <div className="bg-slate-200/70 p-1 rounded-xl flex items-center border border-slate-200 shadow-inner">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setViewMode('GRID')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  viewMode === 'GRID'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                onClick={() => {
+                  fetchSpareParts();
+                  checkSession();
+                }}
+                className="p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition"
+                title="Refresh Data"
               >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Kartu</span>
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
 
-              <button
-                type="button"
-                onClick={() => setViewMode('LIST')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  viewMode === 'LIST'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Tabel</span>
-              </button>
+              <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center border border-slate-200/80 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('GRID')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    viewMode === 'GRID'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Kartu</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode('LIST')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    viewMode === 'LIST'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Tabel</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* KATALOG DISPLAY */}
         {loading ? (
           <div className="text-center py-20 text-slate-400 flex flex-col items-center justify-center gap-2">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
             <span className="text-xs">Memuat katalog spare part...</span>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-            <Package className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="font-bold text-slate-700 text-base">Tidak Ada Barang Ditemukan</h3>
-            <p className="text-xs text-slate-400 mt-1">
-              {searchQuery || selectedMachine !== 'ALL'
-                ? 'Tidak ada spare part yang cocok dengan pencarian Anda.'
+          <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 shadow-xs">
+            <Package className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+            <h3 className="font-bold text-slate-700 dark:text-slate-200 text-base">
+              Tidak Ada Barang Ditemukan
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {hasActiveFilters
+                ? 'Tidak ada spare part yang cocok dengan filter atau kata kunci saat ini.'
                 : 'Belum ada barang tersimpan di katalog.'}
             </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="mt-4 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+              >
+                Tampilkan Semua Barang
+              </button>
+            )}
           </div>
         ) : viewMode === 'GRID' ? (
-          /* TAMPILAN 1: GRID KARTU (SELURUH KARTU BISA DI-KLIK) */
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          /* TAMPILAN 1: GRID KARTU — FRAME 4:3 OBJECT-CONTAIN (AMAN UNTUK FOTO VERTIKAL & HORIZONTAL) */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredItems.map((item) => {
-              const isLow = Number(item.stock) <= Number(item.min_stock);
+              const stock = Number(item.stock) || 0;
+              const minStock = Number(item.min_stock) || 0;
+              const isOut = stock <= 0;
+              const isLow = stock > 0 && stock <= minStock;
 
               return (
                 <div
                   key={item.id}
                   onClick={() => setSelectedDetailItem(item)}
-                  className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden group cursor-pointer"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col justify-between overflow-hidden group cursor-pointer"
                 >
                   <div>
-                    <div className="relative h-44 w-full bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-100">
+                    {/* Frame 4:3 dengan object-contain agar foto vertikal maupun horizontal tampil utuh */}
+                    <div className="relative aspect-[4/3] w-full bg-slate-100/90 dark:bg-slate-800/70 flex items-center justify-center overflow-hidden border-b border-slate-100 dark:border-slate-800 p-2">
                       {item.image_url ? (
                         <img
                           src={item.image_url}
                           alt={item.name}
-                          className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                          loading="lazy"
+                          className="max-h-full max-w-full object-contain rounded-lg group-hover:scale-[1.03] transition duration-300"
                         />
                       ) : (
-                        <Package className="w-12 h-12 text-slate-300" />
+                        <Package className="w-12 h-12 text-slate-300 dark:text-slate-600" />
                       )}
 
-                      <div className="absolute top-2 left-2 flex gap-1.5 flex-wrap">
-                        <span className="bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm">
+                      <div className="absolute top-2.5 left-2.5 flex gap-1.5 flex-wrap">
+                        <span className="bg-slate-900/80 dark:bg-slate-950/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-xs">
                           {item.condition}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm ${
-                            item.grade === 'ORIGINAL' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                            item.grade === 'ORIGINAL'
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-sky-600 text-white'
                           }`}
                         >
                           {item.grade}
@@ -647,52 +662,79 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="p-4 space-y-2">
-                      <h3 className="font-bold text-slate-800 text-sm line-clamp-2 leading-snug">
+                      <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm line-clamp-2 leading-snug">
                         {item.name}
                       </h3>
 
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400 font-mono">
-                        {item.part_number && <span>PN: <b className="text-slate-600">{item.part_number}</b></span>}
-                        {item.sku && <span>SKU: <b className="text-slate-600">{item.sku}</b></span>}
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                        {item.part_number && (
+                          <span>
+                            PN: <b className="text-slate-700 dark:text-slate-300">{item.part_number}</b>
+                          </span>
+                        )}
+                        {item.sku && (
+                          <span>
+                            SKU: <b className="text-slate-700 dark:text-slate-300">{item.sku}</b>
+                          </span>
+                        )}
                       </div>
 
-                      <div className="space-y-1 text-xs text-slate-500 pt-1">
+                      <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400 pt-1">
                         <div className="flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span className="truncate">Rak: <b className="text-slate-700">{item.rack_location || '-'}</b></span>
+                          <span className="truncate">
+                            Rak: <b className="text-slate-700 dark:text-slate-200">{item.rack_location || '-'}</b>
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Cpu className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                          <Cpu className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
                           <span className="truncate">{item.machine_target || 'Umum'}</span>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bagian aksi dicegah agar tidak memicu klik kartu utama */}
-                  <div className="p-4 pt-0 space-y-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                  {/* Aksi kartu */}
+                  <div className="p-4 pt-0 space-y-2.5" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-3">
                       <div>
-                        <span className="text-[10px] text-slate-400 uppercase font-semibold block">Sisa Stok</span>
-                        <span className={`text-base font-bold ${isLow ? 'text-red-600' : 'text-slate-800'}`}>
-                          {item.stock} <span className="text-xs font-normal text-slate-500">{item.unit}</span>
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-semibold block">
+                          Sisa Stok
+                        </span>
+                        <span
+                          className={`text-base font-bold tabular-nums ${
+                            isOut
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : isLow
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-slate-900 dark:text-white'
+                          }`}
+                        >
+                          {item.stock}{' '}
+                          <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                            {item.unit}
+                          </span>
                         </span>
                       </div>
 
-                      {isLow && (
-                        <span className="flex items-center gap-1 text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">
+                      {isOut ? (
+                        <span className="flex items-center gap-1 text-[10px] bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 px-2 py-0.5 rounded-full font-bold">
+                          <Ban className="w-3 h-3" /> Habis
+                        </span>
+                      ) : isLow ? (
+                        <span className="flex items-center gap-1 text-[10px] bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold">
                           <AlertTriangle className="w-3 h-3" /> Menipis
                         </span>
-                      )}
+                      ) : null}
                     </div>
 
                     {isLoggedIn && (
                       <button
                         type="button"
                         onClick={() => setRequestItem({ item, type: 'KELUAR' })}
-                        className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1"
+                        className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition shadow-xs flex items-center justify-center gap-1"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Ambil
+                        <Plus className="w-3.5 h-3.5" /> Ambil Part
                       </button>
                     )}
 
@@ -701,14 +743,14 @@ export default function DashboardPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedEditItem(item)}
-                          className="flex-1 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-[11px] font-semibold transition"
+                          className="flex-1 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-[11px] font-semibold transition flex items-center justify-center gap-1"
                         >
-                          Edit Master
+                          <Pencil className="w-3 h-3" /> Edit Master
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeletePart(item.id, item.image_url, item.name)}
-                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-[11px] font-semibold transition flex items-center justify-center"
+                          className="px-3 py-1.5 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 rounded-xl text-[11px] font-semibold transition flex items-center justify-center"
                           title="Hapus Barang"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -722,67 +764,96 @@ export default function DashboardPage() {
           </div>
         ) : (
           /* TAMPILAN 2: LIST TABEL RINGKAS */
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-4">Nama Spare Part</th>
-                    <th className="py-3 px-4">Part Number / SKU</th>
-                    <th className="py-3 px-4">Rak & Mesin</th>
-                    <th className="py-3 px-4">Stok</th>
-                    <th className="py-3 px-4 text-right">Aksi</th>
+                    <th className="py-3.5 px-4">Nama Spare Part</th>
+                    <th className="py-3.5 px-4">Part Number / SKU</th>
+                    <th className="py-3.5 px-4">Rak & Mesin</th>
+                    <th className="py-3.5 px-4">Stok</th>
+                    <th className="py-3.5 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
                   {filteredItems.map((item) => {
-                    const isLow = Number(item.stock) <= Number(item.min_stock);
+                    const stock = Number(item.stock) || 0;
+                    const minStock = Number(item.min_stock) || 0;
+                    const isOut = stock <= 0;
+                    const isLow = stock > 0 && stock <= minStock;
 
                     return (
-                      <tr 
-                        key={item.id} 
+                      <tr
+                        key={item.id}
                         onClick={() => setSelectedDetailItem(item)}
-                        className="hover:bg-slate-50/80 transition cursor-pointer"
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition cursor-pointer"
                       >
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-slate-200/70 dark:border-slate-700 flex items-center justify-center p-0.5">
                               {item.image_url ? (
-                                <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+                                <img
+                                  src={item.image_url}
+                                  alt={item.name}
+                                  loading="lazy"
+                                  className="max-w-full max-h-full object-contain"
+                                />
                               ) : (
                                 <Package className="w-4 h-4 text-slate-400" />
                               )}
                             </div>
                             <div>
-                              <span className="font-bold text-slate-800 block text-xs">{item.name}</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100 block text-xs">
+                                {item.name}
+                              </span>
                               <div className="flex gap-1 mt-0.5">
-                                <span className="text-[9px] bg-slate-100 text-slate-600 font-bold px-1.5 py-0.2 rounded">
+                                <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold px-1.5 py-0.5 rounded">
                                   {item.condition}
+                                </span>
+                                <span className="text-[9px] bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 font-bold px-1.5 py-0.5 rounded">
+                                  {item.grade}
                                 </span>
                               </div>
                             </div>
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-500">
+                        <td className="py-3 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                           <div>PN: {item.part_number || '-'}</div>
-                          {item.sku && <div className="text-[10px] text-slate-400">SKU: {item.sku}</div>}
+                          {item.sku && <div className="text-[10px] text-slate-400 dark:text-slate-500">SKU: {item.sku}</div>}
                         </td>
 
-                        <td className="py-3 px-4 text-slate-600">
-                          <div className="font-semibold text-slate-800">Rak: {item.rack_location || '-'}</div>
-                          <div className="text-[10px] text-slate-400">{item.machine_target || 'Umum'}</div>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                          <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            Rak: {item.rack_location || '-'}
+                          </div>
+                          <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                            {item.machine_target || 'Umum'}
+                          </div>
                         </td>
 
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className={`font-bold ${isLow ? 'text-red-600' : 'text-slate-800'}`}>
+                          <span
+                            className={`font-bold tabular-nums ${
+                              isOut
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : isLow
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
                             {item.stock} {item.unit}
                           </span>
-                          {isLow && (
-                            <span className="ml-1 text-[9px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded-md font-bold inline-block">
+                          {isOut ? (
+                            <span className="ml-1.5 text-[9px] bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 px-1.5 py-0.5 rounded-md font-bold inline-block">
+                              Habis
+                            </span>
+                          ) : isLow ? (
+                            <span className="ml-1.5 text-[9px] bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md font-bold inline-block">
                               Menipis
                             </span>
-                          )}
+                          ) : null}
                         </td>
 
                         <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -791,21 +862,31 @@ export default function DashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => setRequestItem({ item, type: 'KELUAR' })}
-                                className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1"
+                                className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition inline-flex items-center gap-1"
                               >
                                 <Plus className="w-3.5 h-3.5" /> Ambil
                               </button>
                             )}
 
                             {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeletePart(item.id, item.image_url, item.name)}
-                                className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold transition"
-                                title="Hapus Barang"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedEditItem(item)}
+                                  className="p-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg transition"
+                                  title="Edit Master"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePart(item.id, item.image_url, item.name)}
+                                  className="p-1.5 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 rounded-lg transition"
+                                  title="Hapus Barang"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -817,7 +898,7 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* MODAL INTEGRASI */}
       <PartDetailModal
@@ -834,7 +915,10 @@ export default function DashboardPage() {
           item={requestItem?.item || null}
           type={requestItem?.type || 'KELUAR'}
           onClose={() => setRequestItem(null)}
-          onSuccess={fetchSpareParts}
+          onSuccess={() => {
+            fetchSpareParts();
+            checkSession();
+          }}
         />
       )}
 
@@ -874,6 +958,6 @@ export default function DashboardPage() {
           currentUser={currentUser}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

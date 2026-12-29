@@ -4,30 +4,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Camera, Loader2, PackagePlus, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { MASTER_MACHINE_LIST } from '@/constants/machines';
 
 interface AddPartModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
-
-const MASTER_MACHINE_LIST = [
-  'Dumper',
-  'Blowing',
-  'Filling',
-  'Camera Inspection',
-  'Conveyor Buffer',
-  'Air Knife',
-  'Label',
-  'Dasessing',
-  'Shrink Tunnel',
-  'Camera Label Capseal',
-  'Autopacker',
-  'Ringpack',
-  'Packing Tape',
-  'Palletizer',
-  'Umum / All Machine',
-];
 
 export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModalProps) {
   const [name, setName] = useState('');

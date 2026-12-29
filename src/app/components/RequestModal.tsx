@@ -4,48 +4,12 @@ import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Loader2, Package, Wrench, Search, Check, Cpu, Camera, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
-
-const MACHINE_OPTIONS = [
-  'Dumper',
-  'Blowing',
-  'Filling',
-  'Camera Inspection',
-  'Conveyor Buffer',
-  'Air Knife A',
-  'Air Knife B',
-  'Label A',
-  'Label B',
-  'Dasessing A',
-  'Dasessing B',
-  'Shrink Tunnel A Zona 1',
-  'Shrink Tunnel A Zona 2',
-  'Shrink Tunnel B Zona 1',
-  'Shrink Tunnel B Zona 2',
-  'Camera Label Capseal A',
-  'Camera Label Capseal B',
-  'Autopacker A',
-  'Autopacker B',
-  'Ringpack A',
-  'Ringpack B',
-  'Packing Tape',
-  'Palletizer'
-];
-
-interface SparePart {
-  id: string;
-  name: string;
-  unit: string;
-  part_number: string | null;
-  sku: string | null;
-  aliases: string[] | null;
-  stock: number;
-  machine_target: string | null;
-  image_url: string | null;
-}
+import { DETAILED_MACHINE_OPTIONS } from '@/constants/machines';
+import type { SparePartSummary } from '@/types/gudang';
 
 interface RequestModalProps {
   isOpen: boolean;
-  item: SparePart | null;
+  item: SparePartSummary | null;
   type: 'MASUK' | 'KELUAR';
   onClose: () => void;
   onSuccess: () => void;
@@ -59,7 +23,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
   const [quantity, setQuantity] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
   const [machineLine, setMachineLine] = useState<string>('Line 4');
-  const [machineName, setMachineName] = useState<string>(MACHINE_OPTIONS[0]);
+  const [machineName, setMachineName] = useState<string>(DETAILED_MACHINE_OPTIONS[0]);
 
   // State Bukti Foto & Kompresi
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -67,8 +31,8 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
   const [compressing, setCompressing] = useState<boolean>(false);
 
   // State pilihan part
-  const [sparePartsList, setSparePartsList] = useState<SparePart[]>([]);
-  const [selectedPart, setSelectedPart] = useState<SparePart | null>(null);
+  const [sparePartsList, setSparePartsList] = useState<SparePartSummary[]>([]);
+  const [selectedPart, setSelectedPart] = useState<SparePartSummary | null>(null);
   const [partSearchQuery, setPartSearchQuery] = useState<string>('');
   const [isPartDropdownOpen, setIsPartDropdownOpen] = useState<boolean>(false);
 
@@ -88,7 +52,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
           .from('spare_parts')
           .select('id, name, unit, part_number, sku, aliases, stock, machine_target, image_url')
           .order('name', { ascending: true });
-        if (data) setSparePartsList(data as SparePart[]);
+        if (data) setSparePartsList(data as SparePartSummary[]);
       };
       fetchParts();
 
@@ -169,13 +133,13 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
       const isNoPart = !targetPartId;
 
       if (!isNoPart && selectedPart) {
-        if (quantity <= 0) throw new Error('Jumlah pengambilan minimal 1.');
-        if (quantity > selectedPart.stock) {
+        if (quantity <= 0) throw new Error('Jumlah minimal 1.');
+        if (type === 'KELUAR' && quantity > selectedPart.stock) {
           throw new Error(`Stok tidak mencukupi! Sisa stok saat ini: ${selectedPart.stock} ${selectedPart.unit}`);
         }
       }
 
-      let uploadedImageUrl = null;
+      let uploadedImageUrl: string | null = null;
       if (imageFile) {
         const fileName = `proof_${Date.now()}_${Math.random().toString(36).substring(2, 10)}.jpg`;
         const filePath = `proofs/${fileName}`;
@@ -199,10 +163,12 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
         uploadedImageUrl = publicUrlData.publicUrl;
       }
 
-      let finalNotes = notes.trim() || (isNoPart ? 'Maintenance / Cleaning tanpa penggantian part' : 'Pengambilan part untuk pergantian mesin');
-      if (uploadedImageUrl) {
-        finalNotes += ` | Foto: ${uploadedImageUrl}`;
-      }
+      const defaultNote = isNoPart
+        ? 'Maintenance / Cleaning tanpa penggantian part'
+        : type === 'MASUK'
+          ? 'Penambahan stok spare part'
+          : 'Pengambilan part untuk pergantian mesin';
+      const finalNotes = notes.trim() || defaultNote;
 
       const { error: reqErr } = await supabase
         .from('stock_requests')
@@ -213,6 +179,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
             type: type,
             quantity: isNoPart ? 0 : quantity,
             notes: finalNotes,
+            proof_image_url: uploadedImageUrl,
             status: 'PENDING',
             machine_line: machineLine,
             machine_name: machineName,
@@ -221,7 +188,11 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
 
       if (reqErr) throw new Error(`Gagal mengirim request: ${reqErr.message}`);
 
-      alert('Request pengambilan part berhasil dikirim! Menunggu persetujuan (approval) Admin.');
+      alert(
+        type === 'MASUK'
+          ? 'Request penambahan stok berhasil dikirim! Menunggu persetujuan (approval) Admin.'
+          : 'Request pengambilan part berhasil dikirim! Menunggu persetujuan (approval) Admin.'
+      );
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -383,7 +354,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
                 disabled={submitting || compressing}
                 className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 truncate"
               >
-                {MACHINE_OPTIONS.map((m) => (
+                {DETAILED_MACHINE_OPTIONS.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>
@@ -392,11 +363,13 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">Jumlah Pengambilan</label>
+              <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                {type === 'MASUK' ? 'Jumlah Penambahan' : 'Jumlah Pengambilan'}
+              </label>
               <input
                 type="number"
                 min={1}
-                max={selectedPart ? selectedPart.stock : 1}
+                max={type === 'KELUAR' && selectedPart ? selectedPart.stock : undefined}
                 value={quantity}
                 onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
                 disabled={submitting || compressing || !selectedPart}

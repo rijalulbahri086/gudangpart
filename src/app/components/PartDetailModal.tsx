@@ -2,24 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, MapPin, Tag, Cpu, AlertTriangle, Package, Image as ImageIcon, ShieldCheck, Maximize2 } from 'lucide-react';
-
-interface SparePart {
-  id: string;
-  sku: string | null;
-  part_number: string | null;
-  name: string;
-  aliases: string[] | null;
-  category: string | null;
-  area_location: string | null;
-  rack_location: string | null;
-  machine_target: string;
-  condition: 'BARU' | 'BEKAS';
-  grade: 'ORIGINAL' | 'PABRIKASI';
-  stock: number;
-  min_stock: number;
-  unit: string;
-  image_url: string | null;
-}
+import type { SparePart } from '@/types/gudang';
 
 interface PartDetailModalProps {
   isOpen: boolean;

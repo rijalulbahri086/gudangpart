@@ -41,62 +41,46 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
 
     // Bersihkan username dari spasi dan ubah ke huruf kecil
     const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, '');
-    const autoEmail = `${cleanUsername}@gudangpart.com`;
 
     try {
       if (!cleanUsername) throw new Error('Username tidak boleh kosong.');
+      if (!fullName.trim()) throw new Error('Nama lengkap tidak boleh kosong.');
       if (password.length < 6) throw new Error('Password minimal 6 karakter.');
 
-      // 1. Cek ketersediaan username di tabel public.users
-      const { data: existingUser, error: checkError } = await supabase
-        .from('users')
-        .select('username')
-        .eq('username', cleanUsername)
-        .maybeSingle();
-
-      if (checkError) console.warn('Pemeriksaan username error:', checkError.message);
-
-      if (existingUser) {
-        throw new Error('Username sudah digunakan! Gunakan username lain.');
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Sesi Admin tidak ditemukan. Silakan login kembali.');
       }
 
-      // 2. Registrasi user ke Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: autoEmail,
-        password: password,
-        options: {
-          data: {
-            username: cleanUsername,
-            full_name: fullName.trim(),
-            role: role,
-          },
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
         },
+        body: JSON.stringify({
+          username: cleanUsername,
+          fullName: fullName.trim(),
+          password,
+          role,
+        }),
       });
 
-      if (authError) throw authError;
+      const result = (await response.json()) as {
+        error?: string;
+        user?: { email: string; full_name: string; role: string };
+      };
 
-      if (authData.user) {
-        // 3. Simpan data profil ke public.users
-        const { error: profileError } = await supabase.from('users').upsert([
-          {
-            id: authData.user.id,
-            username: cleanUsername,
-            full_name: fullName.trim(),
-            role: role,
-            email: autoEmail,
-          },
-        ]);
-
-        if (profileError) {
-          console.warn('Upsert profil gagal:', profileError.message);
-        }
-
-        alert(`Pengguna baru "${fullName}" (${role}) berhasil ditambahkan!\nEmail Login: ${autoEmail}`);
-
-        resetForm();
-        if (onSuccess) onSuccess();
-        onClose();
+      if (!response.ok) {
+        throw new Error(result.error || 'Gagal menambahkan pengguna baru.');
       }
+
+      const createdEmail = result.user?.email || `${cleanUsername}@gudangpart.com`;
+      alert(`Pengguna baru "${fullName.trim()}" (${role}) berhasil ditambahkan!\nEmail Login: ${createdEmail}`);
+
+      resetForm();
+      if (onSuccess) onSuccess();
+      onClose();
     } catch (err: unknown) {
       console.error('Error adding user:', err);
       const msg = err instanceof Error ? err.message : 'Gagal menambahkan pengguna baru.';

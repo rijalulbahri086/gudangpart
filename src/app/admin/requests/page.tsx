@@ -3,23 +3,21 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { 
-  Check, 
-  X, 
-  Clock, 
-  ArrowLeft, 
-  RefreshCw, 
-  Package, 
-  User, 
+import {
+  Check,
+  X,
+  RefreshCw,
+  Package,
+  User,
   FileText,
   Loader2,
-  CheckCircle2
+  CheckCircle2,
 } from 'lucide-react';
+import AppShell from '@/app/components/AppShell';
 
 interface StockRequest {
   id: string;
-  spare_part_id: string;
+  spare_part_id: string | null;
   requester_id: string;
   type: 'MASUK' | 'KELUAR';
   quantity: number;
@@ -44,6 +42,7 @@ export default function AdminRequestsPage() {
   const router = useRouter();
   const [requests, setRequests] = useState<StockRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [authorized, setAuthorized] = useState<boolean>(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = async () => {
@@ -51,9 +50,24 @@ export default function AdminRequestsPage() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        router.push('/login');
+        router.replace('/login');
         return;
       }
+
+      // Pastikan pengguna memiliki role ADMIN sebelum mengakses halaman approval
+      const { data: profile } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+      if (profile?.role !== 'ADMIN') {
+        alert('Akses ditolak! Halaman ini khusus untuk Admin.');
+        router.replace('/');
+        return;
+      }
+
+      setAuthorized(true);
 
       const { data, error } = await supabase
         .from('stock_requests')
@@ -86,44 +100,94 @@ export default function AdminRequestsPage() {
 
   useEffect(() => {
     fetchRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleApprove = async (req: StockRequest) => {
     setProcessingId(req.id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const currentStock = req.spare_parts?.stock || 0;
-      const newStock = req.type === 'MASUK' 
-        ? currentStock + req.quantity 
-        : currentStock - req.quantity;
-
-      if (newStock < 0) {
-        alert('Gagal: Sisa stok barang tidak mencukupi untuk request ini!');
-        setProcessingId(null);
+      if (!session?.user?.id) {
+        router.replace('/login');
         return;
       }
 
-      // 1. Update stok di spare_parts
-      const { error: stockError } = await supabase
-        .from('spare_parts')
-        .update({ stock: newStock })
-        .eq('id', req.spare_part_id);
+      // 1. Coba gunakan fungsi RPC atomik di Supabase (menghindari race condition)
+      const { error: rpcError } = await supabase.rpc('approve_stock_request', {
+        p_request_id: req.id,
+      });
 
-      if (stockError) throw stockError;
+      if (!rpcError) {
+        alert('Request berhasil disetujui secara atomik & tercatat di histori!');
+        fetchRequests();
+        return;
+      }
 
-      // 2. Update status request jadi APPROVED
-      const { error: reqError } = await supabase
+      // Jika error BUKAN karena fungsi RPC belum dipasang, lempar langsung
+      const isMissingRpc =
+        rpcError.code === 'PGRST202' ||
+        rpcError.code === '42883' ||
+        rpcError.message.toLowerCase().includes('approve_stock_request');
+
+      if (!isMissingRpc) {
+        throw new Error(rpcError.message);
+      }
+
+      // 2. Fallback aman jika migrasi RPC belum dijalankan di database Supabase
+      let currentStock = 0;
+      let newStock = 0;
+
+      if (req.spare_part_id) {
+        // Ambil stok terbaru dari DB agar tidak menggunakan angka stale dari state
+        const { data: freshPart, error: partFetchError } = await supabase
+          .from('spare_parts')
+          .select('stock')
+          .eq('id', req.spare_part_id)
+          .single();
+
+        if (partFetchError || !freshPart) {
+          throw new Error('Gagal membaca stok terbaru spare part.');
+        }
+
+        currentStock = freshPart.stock;
+        newStock =
+          req.type === 'MASUK'
+            ? currentStock + req.quantity
+            : currentStock - req.quantity;
+
+        if (newStock < 0) {
+          alert(`Gagal: Sisa stok barang tidak mencukupi (tersedia: ${currentStock})!`);
+          setProcessingId(null);
+          return;
+        }
+      }
+
+      // Tandai request APPROVED hanya jika status masih PENDING
+      const { data: updatedReq, error: reqError } = await supabase
         .from('stock_requests')
-        .update({ 
+        .update({
           status: 'APPROVED',
-          approved_by: session?.user?.id || req.requester_id
+          approved_by: session.user.id,
         })
-        .eq('id', req.id);
+        .eq('id', req.id)
+        .eq('status', 'PENDING')
+        .select('id')
+        .maybeSingle();
 
       if (reqError) throw reqError;
+      if (!updatedReq) {
+        throw new Error('Request ini sudah diproses sebelumnya.');
+      }
 
-      // 3. Catat log ke stock_logs BESERTA machine_line & machine_name agar masuk ke Catatan Pergantian Mesin
-      // actor_id menggunakan req.requester_id agar nama teknisi pemohon yang tercatat di histori
+      if (req.spare_part_id) {
+        const { error: stockError } = await supabase
+          .from('spare_parts')
+          .update({ stock: newStock })
+          .eq('id', req.spare_part_id);
+
+        if (stockError) throw stockError;
+      }
+
       const { error: logError } = await supabase
         .from('stock_logs')
         .insert({
@@ -158,10 +222,15 @@ export default function AdminRequestsPage() {
 
     setProcessingId(reqId);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const { error } = await supabase
         .from('stock_requests')
-        .update({ status: 'REJECTED' })
-        .eq('id', reqId);
+        .update({
+          status: 'REJECTED',
+          approved_by: session?.user?.id || null,
+        })
+        .eq('id', reqId)
+        .eq('status', 'PENDING');
 
       if (error) throw error;
 
@@ -175,72 +244,82 @@ export default function AdminRequestsPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <header className="max-w-5xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <Link 
-            href="/" 
-            className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-blue-600 transition mb-2"
-          >
-            <ArrowLeft className="w-4 h-4" /> Kembali ke Dashboard
-          </Link>
-          <h1 className="text-2xl md:text-3xl font-bold text-slate-800 flex items-center gap-2">
-            <Clock className="text-amber-500 w-8 h-8" /> Approval Request Stok
-          </h1>
-          <p className="text-sm text-slate-500">Persetujuan pengajuan barang dari teknisi gudang</p>
-        </div>
+  if (!authorized && loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-slate-500 dark:text-slate-400 gap-2">
+        <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+        <span className="text-sm font-medium">Memverifikasi akses Admin...</span>
+      </div>
+    );
+  }
 
-        <button 
+  if (!authorized) return null;
+
+  const pendingTotal = requests.filter((r) => r.status === 'PENDING').length;
+
+  return (
+    <AppShell
+      title="Approval Request Stok"
+      subtitle="Persetujuan pengajuan barang dari teknisi gudang"
+      pendingCount={pendingTotal}
+      headerActions={
+        <button
           type="button"
           onClick={fetchRequests}
-          className="flex items-center justify-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shadow-sm text-sm font-medium self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition text-xs font-semibold"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">Refresh</span>
         </button>
-      </header>
-
-      <main className="max-w-5xl mx-auto">
+      }
+    >
+      <div className="max-w-5xl mx-auto">
         {loading ? (
-          <div className="text-center py-16 text-slate-500 flex flex-col items-center gap-2">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          <div className="text-center py-16 text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
             <span>Memuat pengajuan stok...</span>
           </div>
         ) : requests.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 text-slate-500 shadow-sm p-6">
-            <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3" />
-            <h3 className="font-bold text-slate-700 text-lg mb-1">Semua Pengajuan Selesai</h3>
+          <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 shadow-xs p-6">
+            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
+            <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg mb-1">Semua Pengajuan Selesai</h3>
             <p className="text-sm text-slate-400">Belum ada request pengajuan stok baru saat ini.</p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {requests.map((req) => {
               const isPending = req.status === 'PENDING';
 
               return (
-                <div 
+                <div
                   key={req.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4"
                 >
                   <div className="flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        req.type === 'MASUK' 
-                          ? 'bg-emerald-100 text-emerald-800' 
-                          : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {req.type === 'MASUK' ? '📦 STOK MASUK' : '📤 STOK KELUAR'}
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          req.type === 'MASUK'
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+                            : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-400'
+                        }`}
+                      >
+                        {req.type === 'MASUK' ? 'STOK MASUK' : 'STOK KELUAR'}
                       </span>
 
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        req.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
-                        req.status === 'REJECTED' ? 'bg-rose-100 text-rose-700' :
-                        'bg-amber-100 text-amber-700'
-                      }`}>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          req.status === 'APPROVED'
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : req.status === 'REJECTED'
+                              ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                              : 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
                         {req.status}
                       </span>
 
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-400 dark:text-slate-500">
                         {new Date(req.created_at).toLocaleString('id-ID', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
@@ -248,43 +327,54 @@ export default function AdminRequestsPage() {
                       </span>
                     </div>
 
-                    <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                       <Package className="w-5 h-5 text-blue-500 shrink-0" />
-                      {req.spare_parts?.name || 'Barang Dihapus'}
+                      {req.spare_parts?.name || (req.spare_part_id ? 'Barang Dihapus' : 'Maintenance / Tanpa Part')}
                     </h3>
 
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-600">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
                       <div className="flex items-center gap-1">
                         <User className="w-4 h-4 text-slate-400" />
-                        <span>Pemohon: <b>{req.requester?.full_name || 'Teknisi'}</b></span>
+                        <span>
+                          Pemohon: <b>{req.requester?.full_name || 'Teknisi'}</b>
+                        </span>
                       </div>
                       <div className="flex items-center gap-1">
                         <FileText className="w-4 h-4 text-slate-400" />
-                        <span>Jumlah: <b className="text-blue-600">{req.quantity} {req.spare_parts?.unit || 'Pcs'}</b></span>
+                        <span>
+                          Jumlah:{' '}
+                          <b className="text-blue-600 dark:text-blue-400 tabular-nums">
+                            {req.quantity} {req.spare_parts?.unit || 'Pcs'}
+                          </b>
+                        </span>
                       </div>
                     </div>
 
                     {(req.machine_line || req.machine_name) && (
-                      <div className="inline-block bg-amber-50 border border-amber-200/60 text-amber-900 text-xs px-2.5 py-1 rounded-lg font-semibold">
-                        ⚙️ Target: {req.machine_line || '-'} ({req.machine_name || '-'})
+                      <div className="inline-block bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs px-2.5 py-1 rounded-lg font-semibold">
+                        Target: {req.machine_line || '-'} ({req.machine_name || '-'})
                       </div>
                     )}
 
-                    <p className="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
                       <b>Catatan Pemohon:</b> &quot;{req.notes || 'Tanpa alasan.'}&quot;
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
+                  <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800">
                     {req.proof_image_url && (
-                      <a 
-                        href={req.proof_image_url} 
-                        target="_blank" 
+                      <a
+                        href={req.proof_image_url}
+                        target="_blank"
                         rel="noreferrer"
-                        className="w-16 h-16 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 shrink-0"
+                        className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center p-0.5"
                         title="Lihat foto bukti"
                       >
-                        <img src={req.proof_image_url} alt="Bukti" className="w-full h-full object-cover" />
+                        <img
+                          src={req.proof_image_url}
+                          alt="Bukti"
+                          className="max-w-full max-h-full object-contain"
+                        />
                       </a>
                     )}
 
@@ -294,7 +384,7 @@ export default function AdminRequestsPage() {
                           type="button"
                           onClick={() => handleReject(req.id)}
                           disabled={processingId === req.id}
-                          className="flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50"
+                          className="flex items-center gap-1 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 px-3.5 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50"
                         >
                           <X className="w-4 h-4" /> Tolak
                         </button>
@@ -302,7 +392,7 @@ export default function AdminRequestsPage() {
                           type="button"
                           onClick={() => handleApprove(req)}
                           disabled={processingId === req.id}
-                          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50"
+                          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50"
                         >
                           {processingId === req.id ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -313,7 +403,9 @@ export default function AdminRequestsPage() {
                         </button>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400 font-medium">Selesai Diproses</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                        Selesai Diproses
+                      </span>
                     )}
                   </div>
                 </div>
@@ -321,7 +413,7 @@ export default function AdminRequestsPage() {
             })}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

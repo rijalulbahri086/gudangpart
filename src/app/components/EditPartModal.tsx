@@ -4,42 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Camera, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
-
-const MASTER_MACHINE_LIST = [
-  'Dumper',
-  'Blowing',
-  'Filling',
-  'Camera Inspection',
-  'Conveyor Buffer',
-  'Air Knife',
-  'Label',
-  'Dasessing',
-  'Shrink Tunnel',
-  'Camera Label Capseal',
-  'Autopacker',
-  'Ringpack',
-  'Packing Tape',
-  'Palletizer',
-  'Umum / All Machine',
-];
-
-interface SparePart {
-  id: string;
-  sku: string | null;
-  part_number: string | null;
-  name: string;
-  aliases: string[] | null;
-  category: string | null;
-  area_location: string | null;
-  rack_location: string | null;
-  machine_target: string;
-  condition: 'BARU' | 'BEKAS';
-  grade: 'ORIGINAL' | 'PABRIKASI';
-  stock: number;
-  min_stock: number;
-  unit: string;
-  image_url: string | null;
-}
+import { MASTER_MACHINE_LIST } from '@/constants/machines';
+import type { SparePart } from '@/types/gudang';
 
 interface EditPartModalProps {
   isOpen: boolean;
