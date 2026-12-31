@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/app/components/AppShell';
 import { showToast } from '@/app/lib/toast';
+import type { UserSession } from '@/types/gudang';
 
 interface StockRequest {
   id: string;
@@ -44,6 +45,7 @@ export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<StockRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [authorized, setAuthorized] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = async () => {
@@ -58,7 +60,7 @@ export default function AdminRequestsPage() {
       // Pastikan pengguna memiliki role ADMIN sebelum mengakses halaman approval
       const { data: profile } = await supabase
         .from('users')
-        .select('role')
+        .select('full_name, username, role')
         .eq('id', session.user.id)
         .maybeSingle();
 
@@ -68,6 +70,12 @@ export default function AdminRequestsPage() {
         return;
       }
 
+      setCurrentUser({
+        id: session.user.id,
+        email: session.user.email,
+        name: profile?.full_name || profile?.username || session.user.email,
+        role: profile.role,
+      });
       setAuthorized(true);
 
       const { data, error } = await supabase
@@ -245,23 +253,13 @@ export default function AdminRequestsPage() {
     }
   };
 
-  if (!authorized && loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-slate-500 dark:text-slate-400 gap-2">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
-        <span className="text-sm font-medium">Memverifikasi akses Admin...</span>
-      </div>
-    );
-  }
-
-  if (!authorized) return null;
-
   const pendingTotal = requests.filter((r) => r.status === 'PENDING').length;
 
   return (
     <AppShell
-      title="Approval Request Stok"
+      title="Persetujuan Stok"
       subtitle="Persetujuan pengajuan barang dari teknisi gudang"
+      currentUser={currentUser ?? undefined}
       pendingCount={pendingTotal}
       headerActions={
         <button
@@ -275,10 +273,10 @@ export default function AdminRequestsPage() {
       }
     >
       <div className="max-w-5xl mx-auto">
-        {loading ? (
+        {!authorized || loading ? (
           <div className="text-center py-16 text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
-            <span>Memuat pengajuan stok...</span>
+            <span>{!authorized ? 'Memverifikasi akses Admin...' : 'Memuat pengajuan stok...'}</span>
           </div>
         ) : requests.length === 0 ? (
           <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 shadow-xs p-6">

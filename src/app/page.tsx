@@ -1,15 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import Link from 'next/link';
 import {
   Package,
   Search,
   Plus,
-  FileSpreadsheet,
-  UserPlus,
-  MessageSquare,
   X,
   Loader2,
   AlertTriangle,
@@ -21,22 +18,16 @@ import {
   PackagePlus,
   Trash2,
   Pencil,
-  ChevronDown,
   Clock,
   Layers,
   Ban,
-  Download,
 } from 'lucide-react';
 
 import AppShell from '@/app/components/AppShell';
 import PartDetailModal from '@/app/components/PartDetailModal';
 import RequestModal from '@/app/components/RequestModal';
 import EditPartModal from '@/app/components/EditPartModal';
-import ImportExcelModal from '@/app/components/ImportExcelModal';
-import AddUserModal from '@/app/components/AddUserModal';
 import AddPartModal from '@/app/components/AddPartModal';
-import ChatDrawer from '@/app/components/ChatDrawer';
-import { exportFullBackupExcel } from '@/app/lib/exportBackupExcel';
 import { showToast } from '@/app/lib/toast';
 import { DASHBOARD_MACHINE_FILTER_LIST } from '@/constants/machines';
 import type { SparePart, UserSession } from '@/types/gudang';
@@ -59,33 +50,13 @@ export default function DashboardPage() {
   const [selectedCondition, setSelectedCondition] = useState<string>('ALL');
   const [stockFilter, setStockFilter] = useState<StockFilter>('ALL');
 
-  // Modal & Drawer UI States
-  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState<boolean>(false);
-  const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
-  const [isAddUserModalOpen, setIsAddUserModalOpen] = useState<boolean>(false);
+  // Modal UI States
   const [isAddPartModalOpen, setIsAddPartModalOpen] = useState<boolean>(false);
-  const [exportingBackup, setExportingBackup] = useState<boolean>(false);
 
   // Detail & Action Modal States
   const [selectedDetailItem, setSelectedDetailItem] = useState<SparePart | null>(null);
   const [selectedEditItem, setSelectedEditItem] = useState<SparePart | null>(null);
   const [requestItem, setRequestItem] = useState<{ item: SparePart; type: 'MASUK' | 'KELUAR' } | null>(null);
-
-  const adminMenuRef = useRef<HTMLDivElement | null>(null);
-
-  // Tutup dropdown admin saat klik di luar
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target as Node)) {
-        setIsAdminMenuOpen(false);
-      }
-    };
-    if (isAdminMenuOpen) {
-      document.addEventListener('mousedown', handleOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [isAdminMenuOpen]);
 
   // Sinkronisasi modal detail dengan tombol Back HP
   useEffect(() => {
@@ -276,141 +247,15 @@ export default function DashboardPage() {
     setStockFilter('ALL');
   };
 
-  const handleExportBackup = async () => {
-    if (exportingBackup) return;
-    setIsAdminMenuOpen(false);
-    setExportingBackup(true);
-    try {
-      const summary = await exportFullBackupExcel();
-      showToast(
-        `Backup Excel berhasil diunduh (${summary.fileName}): ${summary.partsCount} part, ${summary.logsCount} log, ${summary.requestsCount} pengajuan.`,
-        'success'
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengekspor backup data.';
-      showToast(`Export gagal: ${msg}`, 'error');
-    } finally {
-      setExportingBackup(false);
-    }
-  };
-
-  const headerActions = (
-    <div className="flex items-center gap-2">
-      {isLoggedIn && (
-        <button
-          type="button"
-          onClick={() => setIsChatOpen(true)}
-          className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition"
-        >
-          <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <span>Diskusi</span>
-        </button>
-      )}
-
-      {isAdmin && (
-        <>
-          <button
-            type="button"
-            onClick={() => setIsAddPartModalOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow-sm shadow-blue-600/20"
-          >
-            <PackagePlus className="w-4 h-4" />
-            <span className="hidden sm:inline">Tambah Barang</span>
-          </button>
-
-          <div className="relative hidden lg:block" ref={adminMenuRef}>
-            <button
-              type="button"
-              onClick={() => setIsAdminMenuOpen((prev) => !prev)}
-              disabled={exportingBackup}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition disabled:opacity-60"
-            >
-              {exportingBackup ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
-                  <span>Mengekspor...</span>
-                </>
-              ) : (
-                <>
-                  <span>Kelola</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </>
-              )}
-            </button>
-
-            {isAdminMenuOpen && (
-              <div className="absolute right-0 mt-2 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAdminMenuOpen(false);
-                    setIsImportModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Impor Excel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportBackup}
-                  disabled={exportingBackup}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span>Unduh Backup Excel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAdminMenuOpen(false);
-                    setIsAddUserModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                >
-                  <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Kelola Pengguna</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-
-  const mobileExtraActions = isAdmin ? (
-    <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setIsImportModalOpen(true)}
-          className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-        >
-          <FileSpreadsheet className="w-4 h-4" /> Impor Excel
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsAddUserModalOpen(true)}
-          className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
-        >
-          <UserPlus className="w-4 h-4" /> Kelola Pengguna
-        </button>
-      </div>
-      <button
-        type="button"
-        onClick={handleExportBackup}
-        disabled={exportingBackup}
-        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 disabled:opacity-50"
-      >
-        {exportingBackup ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <Download className="w-4 h-4" />
-        )}
-        <span>{exportingBackup ? 'Mengunduh Backup...' : 'Unduh Backup Excel'}</span>
-      </button>
-    </div>
+  const headerActions = isAdmin ? (
+    <button
+      type="button"
+      onClick={() => setIsAddPartModalOpen(true)}
+      className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow-sm shadow-blue-600/20"
+    >
+      <PackagePlus className="w-4 h-4" />
+      <span className="hidden sm:inline">Tambah Barang</span>
+    </button>
   ) : undefined;
 
   return (
@@ -419,9 +264,10 @@ export default function DashboardPage() {
       subtitle="Pantau ketersediaan stok, lokasi rak, dan pengambilan part mesin"
       currentUser={currentUser}
       pendingCount={pendingCount}
+      spareParts={items}
       headerActions={headerActions}
-      mobileExtraActions={mobileExtraActions}
-      onOpenChat={() => setIsChatOpen(true)}
+      onImportSuccess={fetchSpareParts}
+      onSelectChatPart={(part) => setSelectedDetailItem(part)}
     >
       <div className="space-y-5">
         {/* KPI SUMMARY STRIP */}
@@ -992,32 +838,7 @@ export default function DashboardPage() {
             onClose={() => setSelectedEditItem(null)}
             onSuccess={fetchSpareParts}
           />
-
-          <ImportExcelModal
-            isOpen={isImportModalOpen}
-            onClose={() => setIsImportModalOpen(false)}
-            onSuccess={fetchSpareParts}
-          />
-
-          <AddUserModal
-            isOpen={isAddUserModalOpen}
-            onClose={() => setIsAddUserModalOpen(false)}
-          />
         </>
-      )}
-
-      {/* CHAT DRAWER */}
-      {isLoggedIn && (
-        <ChatDrawer
-          isOpen={isChatOpen}
-          onClose={() => setIsChatOpen(false)}
-          currentUser={currentUser}
-          spareParts={items}
-          onSelectPart={(part) => {
-            setIsChatOpen(false);
-            setSelectedDetailItem(part);
-          }}
-        />
       )}
     </AppShell>
   );

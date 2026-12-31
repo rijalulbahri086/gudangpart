@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/app/lib/supabase';
 import { useTheme } from '@/app/components/ThemeProvider';
-import type { UserSession } from '@/types/gudang';
+import { exportFullBackupExcel } from '@/app/lib/exportBackupExcel';
+import { showToast } from '@/app/lib/toast';
+import ImportExcelModal from '@/app/components/ImportExcelModal';
+import AddUserModal from '@/app/components/AddUserModal';
+import ChatDrawer from '@/app/components/ChatDrawer';
+import type { SparePart, UserSession } from '@/types/gudang';
 import {
   Package,
   Settings2,
@@ -20,6 +25,10 @@ import {
   Menu,
   X,
   MessageSquare,
+  FileSpreadsheet,
+  UserPlus,
+  Download,
+  Loader2,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -27,10 +36,11 @@ interface AppShellProps {
   subtitle?: string;
   children: React.ReactNode;
   headerActions?: React.ReactNode;
-  mobileExtraActions?: React.ReactNode;
   currentUser?: UserSession | null;
   pendingCount?: number;
-  onOpenChat?: () => void;
+  spareParts?: SparePart[];
+  onImportSuccess?: () => void;
+  onSelectChatPart?: (part: SparePart) => void;
 }
 
 export default function AppShell({
@@ -38,22 +48,31 @@ export default function AppShell({
   subtitle,
   children,
   headerActions,
-  mobileExtraActions,
   currentUser: externalUser,
-  pendingCount = 0,
-  onOpenChat,
+  pendingCount: externalPendingCount,
+  spareParts,
+  onImportSuccess,
+  onSelectChatPart,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
 
   const [internalUser, setInternalUser] = useState<UserSession | null>(null);
+  const [internalPendingCount, setInternalPendingCount] = useState<number>(0);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+
+  // Global modals & drawers available from every page
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isManageUsersOpen, setIsManageUsersOpen] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
 
   const fetchSession = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       setInternalUser(null);
+      setInternalPendingCount(0);
       return;
     }
 
@@ -63,13 +82,22 @@ export default function AppShell({
       .eq('id', session.user.id)
       .maybeSingle();
 
+    const role = profile?.role || 'TEKNISI';
     setInternalUser({
       id: session.user.id,
       email: session.user.email,
       name: profile?.full_name || profile?.username || session.user.email,
-      role: profile?.role || 'TEKNISI',
+      role,
     });
-  }, []);
+
+    if (externalPendingCount === undefined && role === 'ADMIN') {
+      const { count } = await supabase
+        .from('stock_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'PENDING');
+      setInternalPendingCount(count || 0);
+    }
+  }, [externalPendingCount]);
 
   useEffect(() => {
     if (externalUser === undefined) {
@@ -78,6 +106,7 @@ export default function AppShell({
   }, [externalUser, fetchSession]);
 
   const user = externalUser !== undefined ? externalUser : internalUser;
+  const pendingCount = externalPendingCount !== undefined ? externalPendingCount : internalPendingCount;
   const isAdmin = user?.role === 'ADMIN';
   const isLoggedIn = !!user;
 
@@ -86,6 +115,33 @@ export default function AppShell({
     setInternalUser(null);
     setIsMoreOpen(false);
     router.push('/login');
+  };
+
+  const handleExportBackup = async () => {
+    if (exportingBackup) return;
+    setIsMoreOpen(false);
+    setExportingBackup(true);
+    try {
+      const summary = await exportFullBackupExcel();
+      showToast(
+        `Backup Excel berhasil diunduh (${summary.fileName}): ${summary.partsCount} part, ${summary.logsCount} log, ${summary.requestsCount} pengajuan.`,
+        'success'
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengekspor backup data.';
+      showToast(`Export gagal: ${msg}`, 'error');
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
+  const handleChatSelectPart = (part: SparePart) => {
+    setIsChatOpen(false);
+    if (onSelectChatPart) {
+      onSelectChatPart(part);
+    } else {
+      router.push('/');
+    }
   };
 
   const primaryNav = [
@@ -129,7 +185,7 @@ export default function AppShell({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
           <div>
             <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Menu Utama
@@ -210,6 +266,47 @@ export default function AppShell({
                     )}
                   </Link>
                 )}
+              </div>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div>
+              <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Alat Admin
+              </p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Impor Excel</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={exportingBackup}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition disabled:opacity-50"
+                >
+                  {exportingBackup ? (
+                    <Loader2 className="w-4 h-4 text-amber-500 animate-spin shrink-0" />
+                  ) : (
+                    <Download className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  )}
+                  <span>{exportingBackup ? 'Mengunduh Backup...' : 'Unduh Backup Excel'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsManageUsersOpen(true)}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>Kelola Pengguna</span>
+                </button>
               </div>
             </div>
           )}
@@ -295,19 +392,19 @@ export default function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {headerActions}
-
-              {/* Mobile quick chat & theme toggle */}
-              {isLoggedIn && onOpenChat && (
+              {isLoggedIn && (
                 <button
                   type="button"
-                  onClick={onOpenChat}
-                  className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  onClick={() => setIsChatOpen(true)}
+                  className="inline-flex items-center gap-1.5 p-2 lg:px-3 lg:py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 lg:bg-slate-100 lg:dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hover:bg-slate-200/80 lg:dark:hover:bg-slate-700 transition"
                   title="Diskusi Tim"
                 >
-                  <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <MessageSquare className="w-5 h-5 lg:w-4 lg:h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="hidden lg:inline">Diskusi</span>
                 </button>
               )}
+
+              {headerActions}
 
               <button
                 type="button"
@@ -331,7 +428,7 @@ export default function AppShell({
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION */}
+      {/* MOBILE BOTTOM NAVIGATION — SELALU FIXED DI SEMUA HALAMAN */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
           <Link
@@ -426,7 +523,7 @@ export default function AppShell({
         </div>
       </nav>
 
-      {/* MOBILE MORE SHEET */}
+      {/* MOBILE MORE SHEET — KONSISTEN DI SEMUA HALAMAN */}
       {isMoreOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end"
@@ -454,12 +551,43 @@ export default function AppShell({
               </button>
             </div>
 
-            {mobileExtraActions && (
-              <div
-                className="space-y-2"
-                onClick={() => setIsMoreOpen(false)}
-              >
-                {mobileExtraActions}
+            {isAdmin && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      setIsImportModalOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" /> Impor Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      setIsManageUsersOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
+                  >
+                    <UserPlus className="w-4 h-4" /> Kelola Pengguna
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={exportingBackup}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 disabled:opacity-50"
+                >
+                  {exportingBackup ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>{exportingBackup ? 'Mengunduh Backup...' : 'Unduh Backup Excel'}</span>
+                </button>
               </div>
             )}
 
@@ -521,6 +649,33 @@ export default function AppShell({
             </div>
           </div>
         </div>
+      )}
+
+      {/* GLOBAL MODALS & DRAWERS */}
+      {isLoggedIn && (
+        <ChatDrawer
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          currentUser={user}
+          spareParts={spareParts}
+          onSelectPart={handleChatSelectPart}
+        />
+      )}
+
+      {isAdmin && (
+        <>
+          <ImportExcelModal
+            isOpen={isImportModalOpen}
+            onClose={() => setIsImportModalOpen(false)}
+            onSuccess={() => {
+              if (onImportSuccess) onImportSuccess();
+            }}
+          />
+          <AddUserModal
+            isOpen={isManageUsersOpen}
+            onClose={() => setIsManageUsersOpen(false)}
+          />
+        </>
       )}
     </div>
   );
