@@ -445,10 +445,10 @@ export default function MachineHistoryPage() {
                     const photoUrl = log.stock_requests?.proof_image_url || (photoUrlMatch ? photoUrlMatch[1] : null);
 
                     return (
-                      <tr key={log.id} className="hover:bg-slate-50/80 transition">
-                        <td className="py-3.5 px-4 text-xs whitespace-nowrap text-slate-500">
+                      <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">
                           <div className="flex items-center gap-1.5 font-medium">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                            <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                             {new Date(log.created_at).toLocaleString('id-ID', {
                               dateStyle: 'medium',
                               timeStyle: 'short',
@@ -457,10 +457,10 @@ export default function MachineHistoryPage() {
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold mr-2">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold mr-2">
                             {log.machine_line || 'Line -'}
                           </span>
-                          <span className="font-semibold text-slate-800 text-xs">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
                             {log.machine_name || 'Mesin Umum'}
                           </span>
                         </td>
@@ -468,42 +468,42 @@ export default function MachineHistoryPage() {
                         <td className="py-3.5 px-4">
                           {log.spare_parts ? (
                             <>
-                              <div className="font-bold text-slate-800 flex items-center gap-2">
-                                <Wrench className="w-4 h-4 text-blue-500 shrink-0" />
+                              <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 text-xs sm:text-sm">
+                                <Wrench className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0" />
                                 {log.spare_parts.name}
                               </div>
                               {log.spare_parts.part_number && (
-                                <span className="text-[10px] font-mono text-slate-400 block ml-6">
+                                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 block ml-6">
                                   PN: {log.spare_parts.part_number}
                                 </span>
                               )}
                             </>
                           ) : (
-                            <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 text-xs">
                               <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                               <span>{partName}</span>
                             </div>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-amber-600 text-xs">
+                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-amber-600 dark:text-amber-400 text-xs tabular-nums">
                           {log.quantity > 0 ? `${log.quantity} Pcs` : '-'}
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 text-xs">
-                            <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="font-semibold text-slate-700">
+                            <User className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
                               {log.actor?.full_name || log.actor?.username || 'Teknisi'}
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 text-xs text-slate-500 max-w-xs">
+                        <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 max-w-xs">
                           <div className="space-y-1.5">
                             {notesText && (
                               <div className="flex items-start gap-1">
-                                <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <FileText className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
                                 <span className="italic">{notesText}</span>
                               </div>
                             )}
@@ -512,9 +512,9 @@ export default function MachineHistoryPage() {
                                 <button
                                   type="button"
                                   onClick={() => setPreviewPhotoUrl(photoUrl)}
-                                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg transition border border-amber-200"
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 px-2.5 py-1 rounded-lg transition border border-amber-200 dark:border-amber-500/30"
                                 >
-                                  <ImageIcon className="w-3.5 h-3.5 text-amber-600" /> Lihat Bukti Foto
+                                  <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Lihat Bukti Foto
                                 </button>
                               </div>
                             )}
