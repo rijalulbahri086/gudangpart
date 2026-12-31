@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
-import { X, Camera, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { X, Camera, Image as ImageIcon, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
 import { MASTER_MACHINE_LIST } from '@/constants/machines';
 import type { SparePart } from '@/types/gudang';
@@ -240,9 +240,22 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
 
                 {/* Tombol Aksi Foto */}
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex-1 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100">
-                    <Camera className="h-4 w-4 text-blue-600" />
-                    <span>{compressing ? 'Memproses...' : 'Pilih / Ambil Foto Baru'}</span>
+                  <label className="flex-1 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-semibold text-blue-700 shadow-xs transition hover:bg-blue-100">
+                    <Camera className="h-4 w-4 text-blue-600 shrink-0" />
+                    <span>{compressing ? 'Memproses...' : 'Kamera'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={uploading || compressing}
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <label className="flex-1 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-100">
+                    <ImageIcon className="h-4 w-4 text-slate-500 shrink-0" />
+                    <span>{compressing ? 'Memproses...' : 'Galeri'}</span>
                     <input
                       type="file"
                       accept="image/*"

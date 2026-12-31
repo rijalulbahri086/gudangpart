@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
-import { X, Camera, Loader2, PackagePlus, Trash2 } from 'lucide-react';
+import { X, Camera, Image as ImageIcon, Loader2, PackagePlus, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
 import { MASTER_MACHINE_LIST } from '@/constants/machines';
 
@@ -252,17 +252,32 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
                 Foto Produk (Opsional)
               </label>
 
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-4 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-blue-500 hover:bg-slate-100">
-                <Camera className="h-5 w-5 text-blue-600" />
-                <span>{compressing ? 'Memproses & Mengompresi Foto...' : imageFile ? 'Ganti Foto Produk' : 'Ambil Foto / Pilih Galeri'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploading || compressing}
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
-              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-3.5 text-xs font-semibold text-blue-700 shadow-xs transition hover:border-blue-400 hover:bg-blue-100/80">
+                  <Camera className="h-4 w-4 shrink-0 text-blue-600" />
+                  <span>{compressing ? 'Memproses...' : 'Buka Kamera'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={uploading || compressing}
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-3 py-3.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-blue-500 hover:bg-slate-100">
+                  <ImageIcon className="h-4 w-4 shrink-0 text-slate-500" />
+                  <span>{compressing ? 'Memproses...' : 'Pilih Galeri'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading || compressing}
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
               {compressing && (
                 <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">

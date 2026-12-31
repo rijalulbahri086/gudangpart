@@ -667,19 +667,31 @@ export default function MachineHistoryPage() {
                 </label>
                 <div className="flex flex-col gap-2">
                   {!imagePreview && !compressing && (
-                    <label className="border-2 border-dashed border-slate-200 hover:border-amber-500 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-50 transition text-center">
-                      <Camera className="w-6 h-6 text-slate-400 mb-1" />
-                      <span className="text-xs font-medium text-slate-600">
-                        Ambil Foto atau Pilih dari Galeri
-                      </span>
-                      <input 
-                        type="file" 
-                        accept="image/*" 
-                        onChange={handleImageChange}
-                        disabled={manualSubmitting || compressing}
-                        className="hidden" 
-                      />
-                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="border border-amber-200 hover:border-amber-400 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-amber-50/80 hover:bg-amber-100/80 transition text-center">
+                        <Camera className="w-5 h-5 text-amber-600 mb-1" />
+                        <span className="text-xs font-semibold text-amber-700">Buka Kamera</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleImageChange}
+                          disabled={manualSubmitting || compressing}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="border-2 border-dashed border-slate-200 hover:border-amber-500 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition text-center">
+                        <ImageIcon className="w-5 h-5 text-slate-400 mb-1" />
+                        <span className="text-xs font-semibold text-slate-600">Pilih Galeri</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          disabled={manualSubmitting || compressing}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   )}
 
                   {compressing && (
