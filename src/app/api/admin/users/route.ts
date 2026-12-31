@@ -8,18 +8,24 @@ interface CreateUserBody {
   role?: 'TEKNISI' | 'ADMIN';
 }
 
-export async function POST(request: NextRequest) {
+interface DeleteUserBody {
+  userId?: string;
+}
+
+async function authorizeAdmin(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceRoleKey) {
-    return Response.json(
-      {
-        error:
-          'Konfigurasi server belum lengkap: SUPABASE_SERVICE_ROLE_KEY belum diatur di environment server.',
-      },
-      { status: 500 }
-    );
+    return {
+      errorResponse: Response.json(
+        {
+          error:
+            'Konfigurasi server belum lengkap: SUPABASE_SERVICE_ROLE_KEY belum diatur di environment server.',
+        },
+        { status: 500 }
+      ),
+    };
   }
 
   const authHeader = request.headers.get('authorization') || '';
@@ -28,10 +34,12 @@ export async function POST(request: NextRequest) {
     : '';
 
   if (!accessToken) {
-    return Response.json(
-      { error: 'Sesi login tidak ditemukan. Silakan login kembali.' },
-      { status: 401 }
-    );
+    return {
+      errorResponse: Response.json(
+        { error: 'Sesi login tidak ditemukan. Silakan login kembali.' },
+        { status: 401 }
+      ),
+    };
   }
 
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
@@ -41,15 +49,16 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // 1. Verifikasi token dan pastikan pemanggil adalah ADMIN
   const { data: callerAuth, error: callerAuthError } =
     await supabaseAdmin.auth.getUser(accessToken);
 
   if (callerAuthError || !callerAuth.user) {
-    return Response.json(
-      { error: 'Sesi login tidak valid atau sudah kedaluwarsa.' },
-      { status: 401 }
-    );
+    return {
+      errorResponse: Response.json(
+        { error: 'Sesi login tidak valid atau sudah kedaluwarsa.' },
+        { status: 401 }
+      ),
+    };
   }
 
   const { data: callerProfile, error: callerProfileError } = await supabaseAdmin
@@ -59,13 +68,48 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (callerProfileError || callerProfile?.role !== 'ADMIN') {
+    return {
+      errorResponse: Response.json(
+        { error: 'Akses ditolak! Hanya Admin yang dapat mengelola pengguna.' },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return {
+    supabaseAdmin,
+    callerId: callerAuth.user.id,
+  };
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await authorizeAdmin(request);
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  const { supabaseAdmin } = auth;
+
+  const { data, error } = await supabaseAdmin
+    .from('users')
+    .select('id, username, full_name, email, role')
+    .order('role', { ascending: true })
+    .order('full_name', { ascending: true });
+
+  if (error) {
     return Response.json(
-      { error: 'Akses ditolak! Hanya Admin yang dapat menambahkan pengguna baru.' },
-      { status: 403 }
+      { error: `Gagal memuat daftar pengguna: ${error.message}` },
+      { status: 500 }
     );
   }
 
-  // 2. Validasi payload
+  return Response.json({ users: data || [] }, { status: 200 });
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await authorizeAdmin(request);
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  const { supabaseAdmin } = auth;
+
   let body: CreateUserBody;
   try {
     body = (await request.json()) as CreateUserBody;
@@ -93,7 +137,6 @@ export async function POST(request: NextRequest) {
 
   const autoEmail = `${cleanUsername}@gudangpart.com`;
 
-  // 3. Cek ketersediaan username di public.users
   const { data: existingUser } = await supabaseAdmin
     .from('users')
     .select('id')
@@ -107,7 +150,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 4. Buat user via Admin API agar tidak mengganti sesi Admin yang sedang aktif
   const { data: createdAuth, error: createError } =
     await supabaseAdmin.auth.admin.createUser({
       email: autoEmail,
@@ -127,7 +169,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 5. Simpan profil ke public.users
   const { error: profileError } = await supabaseAdmin.from('users').upsert([
     {
       id: createdAuth.user.id,
@@ -139,7 +180,6 @@ export async function POST(request: NextRequest) {
   ]);
 
   if (profileError) {
-    // Rollback auth user jika gagal insert profil agar data tetap konsisten
     await supabaseAdmin.auth.admin.deleteUser(createdAuth.user.id);
     return Response.json(
       { error: `Gagal menyimpan profil pengguna: ${profileError.message}` },
@@ -159,4 +199,68 @@ export async function POST(request: NextRequest) {
     },
     { status: 201 }
   );
+}
+
+export async function DELETE(request: NextRequest) {
+  const auth = await authorizeAdmin(request);
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  const { supabaseAdmin, callerId } = auth;
+
+  let userId = request.nextUrl.searchParams.get('id') || '';
+  if (!userId) {
+    try {
+      const body = (await request.json()) as DeleteUserBody;
+      userId = (body.userId || '').trim();
+    } catch {
+      // Ignore empty body
+    }
+  }
+
+  if (!userId) {
+    return Response.json({ error: 'ID pengguna wajib disertakan.' }, { status: 400 });
+  }
+
+  if (userId === callerId) {
+    return Response.json(
+      { error: 'Anda tidak dapat menghapus akun Anda sendiri yang sedang login.' },
+      { status: 400 }
+    );
+  }
+
+  // Hapus profil di public.users terlebih dahulu untuk mendeteksi relasi foreign key
+  const { error: profileDeleteError } = await supabaseAdmin
+    .from('users')
+    .delete()
+    .eq('id', userId);
+
+  if (profileDeleteError) {
+    if (
+      profileDeleteError.code === '23503' ||
+      profileDeleteError.message.toLowerCase().includes('foreign key')
+    ) {
+      return Response.json(
+        {
+          error:
+            'Pengguna ini tidak dapat dihapus karena masih tercatat di riwayat request, audit log stok, atau pesan diskusi.',
+        },
+        { status: 409 }
+      );
+    }
+    return Response.json(
+      { error: `Gagal menghapus profil pengguna: ${profileDeleteError.message}` },
+      { status: 500 }
+    );
+  }
+
+  // Hapus akun dari Supabase Auth
+  const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+  if (authDeleteError && !authDeleteError.message.toLowerCase().includes('not found')) {
+    return Response.json(
+      { error: `Profil terhapus, namun gagal menghapus akun Auth: ${authDeleteError.message}` },
+      { status: 500 }
+    );
+  }
+
+  return Response.json({ deletedId: userId }, { status: 200 });
 }

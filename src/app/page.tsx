@@ -367,7 +367,7 @@ export default function DashboardPage() {
                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                 >
                   <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Tambah Pengguna</span>
+                  <span>Kelola Pengguna</span>
                 </button>
               </div>
             )}
@@ -392,7 +392,7 @@ export default function DashboardPage() {
           onClick={() => setIsAddUserModalOpen(true)}
           className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
         >
-          <UserPlus className="w-4 h-4" /> Tambah User
+          <UserPlus className="w-4 h-4" /> Kelola User
         </button>
       </div>
       <button
