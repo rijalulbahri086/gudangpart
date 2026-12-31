@@ -38,11 +38,13 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
 
   // Clean-up Blob URL untuk mencegah memory leak
   const clearPreviewUrl = useCallback(() => {
-    if (previewUrl && previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrl);
-    }
-    setPreviewUrl(null);
-  }, [previewUrl]);
+    setPreviewUrl((prev) => {
+      if (prev && prev.startsWith('blob:')) {
+        URL.revokeObjectURL(prev);
+      }
+      return null;
+    });
+  }, []);
 
   const resetForm = useCallback(() => {
     setName('');
@@ -81,6 +83,7 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
   // 🟢 PERBAIKAN UTAMA: Kompresi langsung saat file dipilih (Aman untuk HP)
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
+    e.target.value = '';
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {

@@ -38,11 +38,13 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
   const [errorMsg, setErrorMsg] = useState('');
 
   const clearPreviewUrl = useCallback(() => {
-    if (previewUrl && previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrl);
-    }
-    setPreviewUrl(null);
-  }, [previewUrl]);
+    setPreviewUrl((prev) => {
+      if (prev && prev.startsWith('blob:')) {
+        URL.revokeObjectURL(prev);
+      }
+      return null;
+    });
+  }, []);
 
   useEffect(() => {
     if (item && isOpen) {
@@ -77,6 +79,7 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
   // 🟢 PILIH FILE, KOMPRESI OTOMATIS, DAN BUAT PREVIEW BESAR
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
@@ -84,6 +87,7 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
       return;
     }
 
+    clearPreviewUrl();
     setErrorMsg('');
     setCompressing(true);
 
