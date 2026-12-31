@@ -213,18 +213,19 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
       }}
     >
       <div
-        className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 sticky top-0 bg-white z-10">
-          <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
-            <Package className="w-5 h-5 text-blue-600" /> Form Pengambilan Part & Mesin
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4 sticky top-0 bg-white dark:bg-slate-900 z-10">
+          <h3 className="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+            <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            {type === 'MASUK' ? 'Form Penambahan Stok' : 'Form Pengambilan Part'}
           </h3>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting || compressing}
-            className="text-slate-400 hover:text-slate-600 disabled:opacity-50 p-1 rounded-lg hover:bg-slate-100 transition"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 disabled:opacity-50 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -472,7 +473,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
               className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-md shadow-blue-500/20 disabled:opacity-50"
             >
               {(submitting || compressing) && <Loader2 className="w-4 h-4 animate-spin" />}
-              {submitting ? 'Mengirim...' : compressing ? 'Memproses Foto...' : 'Kirim Request (Approval)'}
+              {submitting ? 'Mengirim...' : compressing ? 'Memproses Foto...' : 'Kirim Pengajuan'}
             </button>
           </div>
         </form>

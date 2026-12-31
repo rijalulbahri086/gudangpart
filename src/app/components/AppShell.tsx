@@ -181,7 +181,7 @@ export default function AppShell({
                         : 'text-slate-400 dark:text-slate-500'
                     }`}
                   />
-                  <span>Request Saya</span>
+                  <span>Pengajuan Saya</span>
                 </Link>
 
                 {isAdmin && (
@@ -201,7 +201,7 @@ export default function AppShell({
                             : 'text-amber-500'
                         }`}
                       />
-                      <span>Approval Admin</span>
+                      <span>Persetujuan Stok</span>
                     </span>
                     {pendingCount > 0 && (
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">
@@ -231,7 +231,7 @@ export default function AppShell({
               {theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
             </span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-200/80 dark:border-slate-600">
-              {theme === 'dark' ? 'Dark' : 'Light'}
+              {theme === 'dark' ? 'Gelap' : 'Terang'}
             </span>
           </button>
 
@@ -264,7 +264,7 @@ export default function AppShell({
               href="/login"
               className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-sm"
             >
-              <LogIn className="w-4 h-4" /> Login Aplikasi
+              <LogIn className="w-4 h-4" /> Masuk
             </Link>
           )}
         </div>
@@ -387,7 +387,7 @@ export default function AppShell({
                   </span>
                 )}
               </div>
-              <span>Approval</span>
+              <span>Persetujuan</span>
             </Link>
           ) : isLoggedIn ? (
             <Link
@@ -399,7 +399,7 @@ export default function AppShell({
               }`}
             >
               <Inbox className="w-5 h-5" />
-              <span>Request</span>
+              <span>Pengajuan</span>
             </Link>
           ) : (
             <Link
@@ -442,7 +442,7 @@ export default function AppShell({
                   {user ? user.name : 'Menu GudangPart'}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {user ? `Role: ${user.role || 'TEKNISI'}` : 'Belum login'}
+                  {user ? `Role: ${user.role || 'TEKNISI'}` : 'Belum masuk'}
                 </p>
               </div>
               <button
@@ -480,7 +480,7 @@ export default function AppShell({
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <Inbox className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Riwayat Request Saya</span>
+                  <span>Pengajuan Saya</span>
                 </Link>
               )}
 
@@ -515,7 +515,7 @@ export default function AppShell({
                   onClick={() => setIsMoreOpen(false)}
                   className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold"
                 >
-                  <LogIn className="w-4 h-4" /> Login Aplikasi
+                  <LogIn className="w-4 h-4" /> Masuk
                 </Link>
               )}
             </div>

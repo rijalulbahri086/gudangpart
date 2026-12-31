@@ -344,7 +344,7 @@ export default function MachineHistoryPage() {
               className="inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-3 sm:px-3.5 py-2 rounded-xl transition shadow-xs text-xs font-semibold"
             >
               <PlusCircle className="w-4 h-4" />
-              <span className="hidden sm:inline">Input Pergantian</span>
+              <span className="hidden sm:inline">Catat Pergantian</span>
             </button>
           )}
           <button

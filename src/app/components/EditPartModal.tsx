@@ -37,8 +37,11 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
   const [errorMsg, setErrorMsg] = useState('');
 
   const clearPreviewUrl = useCallback(() => {
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
     setPreviewUrl(null);
-  }, []);
+  }, [previewUrl]);
 
   useEffect(() => {
     if (item && isOpen) {

@@ -690,7 +690,7 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
                   className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 disabled:opacity-50"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {loading ? 'Menyimpan...' : 'Simpan User'}
+                  {loading ? 'Menyimpan...' : 'Simpan Pengguna'}
                 </button>
               </div>
             </form>
