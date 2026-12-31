@@ -1010,6 +1010,11 @@ export default function DashboardPage() {
           isOpen={isChatOpen}
           onClose={() => setIsChatOpen(false)}
           currentUser={currentUser}
+          spareParts={items}
+          onSelectPart={(part) => {
+            setIsChatOpen(false);
+            setSelectedDetailItem(part);
+          }}
         />
       )}
     </AppShell>

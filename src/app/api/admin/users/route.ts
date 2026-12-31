@@ -264,3 +264,45 @@ export async function DELETE(request: NextRequest) {
 
   return Response.json({ deletedId: userId }, { status: 200 });
 }
+
+interface ResetPasswordBody {
+  userId?: string;
+  newPassword?: string;
+}
+
+export async function PATCH(request: NextRequest) {
+  const auth = await authorizeAdmin(request);
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  const { supabaseAdmin } = auth;
+
+  let body: ResetPasswordBody;
+  try {
+    body = (await request.json()) as ResetPasswordBody;
+  } catch {
+    return Response.json({ error: 'Format request tidak valid.' }, { status: 400 });
+  }
+
+  const userId = (body.userId || '').trim();
+  const newPassword = (body.newPassword || '').trim();
+
+  if (!userId) {
+    return Response.json({ error: 'ID pengguna wajib disertakan.' }, { status: 400 });
+  }
+  if (newPassword.length < 6) {
+    return Response.json({ error: 'Password baru minimal 6 karakter.' }, { status: 400 });
+  }
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    password: newPassword,
+  });
+
+  if (updateError) {
+    return Response.json(
+      { error: `Gagal mengganti password: ${updateError.message}` },
+      { status: 400 }
+    );
+  }
+
+  return Response.json({ updatedId: userId }, { status: 200 });
+}
