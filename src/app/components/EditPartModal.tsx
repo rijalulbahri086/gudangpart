@@ -25,8 +25,8 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
   const [machineTarget, setMachineTarget] = useState('Umum / All Machine');
   const [condition, setCondition] = useState<'BARU' | 'BEKAS'>('BARU');
   const [grade, setGrade] = useState<'ORIGINAL' | 'PABRIKASI'>('ORIGINAL');
-  const [stock, setStock] = useState<number>(0);
-  const [minStock, setMinStock] = useState<number>(1);
+  const [stock, setStock] = useState<string>('0');
+  const [minStock, setMinStock] = useState<string>('1');
   const [unit, setUnit] = useState('Pcs');
 
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -52,8 +52,8 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
       setMachineTarget(item.machine_target || 'Umum / All Machine');
       setCondition(item.condition || 'BARU');
       setGrade(item.grade || 'ORIGINAL');
-      setStock(item.stock || 0);
-      setMinStock(item.min_stock || 1);
+      setStock(String(item.stock ?? 0));
+      setMinStock(String(item.min_stock ?? 1));
       setUnit(item.unit || 'Pcs');
       setCurrentImageUrl(item.image_url || null);
       setImageFile(null);
@@ -391,10 +391,17 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600">Stok</label>
                 <input
-                  type="number"
-                  min={0}
+                  type="text"
+                  inputMode="numeric"
                   value={stock}
-                  onChange={(e) => setStock(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                    setStock(cleaned);
+                  }}
+                  onBlur={() => {
+                    if (stock === '') setStock('0');
+                  }}
+                  placeholder="0"
                   disabled={uploading || compressing}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 disabled:bg-slate-100"
                   required
@@ -404,10 +411,17 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600">Min. Stok</label>
                 <input
-                  type="number"
-                  min={0}
+                  type="text"
+                  inputMode="numeric"
                   value={minStock}
-                  onChange={(e) => setMinStock(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                    setMinStock(cleaned);
+                  }}
+                  onBlur={() => {
+                    if (minStock === '') setMinStock('0');
+                  }}
+                  placeholder="0"
                   disabled={uploading || compressing}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 disabled:bg-slate-100"
                   required

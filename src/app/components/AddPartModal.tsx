@@ -25,8 +25,8 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
   const [condition, setCondition] = useState<'BARU' | 'BEKAS'>('BARU');
   const [grade, setGrade] = useState<'ORIGINAL' | 'PABRIKASI'>('ORIGINAL');
 
-  const [stock, setStock] = useState(0);
-  const [minStock, setMinStock] = useState(1);
+  const [stock, setStock] = useState<string>('0');
+  const [minStock, setMinStock] = useState<string>('1');
   const [unit, setUnit] = useState('Pcs');
 
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -54,8 +54,8 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
     setMachineTarget('Umum / All Machine');
     setCondition('BARU');
     setGrade('ORIGINAL');
-    setStock(0);
-    setMinStock(1);
+    setStock('0');
+    setMinStock('1');
     setUnit('Pcs');
     setImageFile(null);
     clearPreviewUrl();
@@ -444,10 +444,17 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
                     Stok Awal
                   </label>
                   <input
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
                     value={stock}
-                    onChange={(e) => setStock(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                      setStock(cleaned);
+                    }}
+                    onBlur={() => {
+                      if (stock === '') setStock('0');
+                    }}
+                    placeholder="0"
                     disabled={uploading || compressing}
                     required
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100"
@@ -459,10 +466,17 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
                     Min. Stok
                   </label>
                   <input
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
                     value={minStock}
-                    onChange={(e) => setMinStock(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                      setMinStock(cleaned);
+                    }}
+                    onBlur={() => {
+                      if (minStock === '') setMinStock('0');
+                    }}
+                    placeholder="0"
                     disabled={uploading || compressing}
                     required
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100"

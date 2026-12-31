@@ -20,7 +20,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Form Fields
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<string>('1');
   const [notes, setNotes] = useState<string>('');
   const [machineLine, setMachineLine] = useState<string>('Line 4');
   const [machineName, setMachineName] = useState<string>(DETAILED_MACHINE_OPTIONS[0]);
@@ -63,7 +63,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
         setSelectedPart(null);
         setPartSearchQuery('');
       }
-      setQuantity(1);
+      setQuantity('1');
       setNotes('');
       setErrorMsg('');
       clearPreview();
@@ -132,9 +132,11 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
       const targetPartId = selectedPart ? selectedPart.id : null;
       const isNoPart = !targetPartId;
 
+      const parsedQuantity = parseInt(quantity, 10) || 0;
+
       if (!isNoPart && selectedPart) {
-        if (quantity <= 0) throw new Error('Jumlah minimal 1.');
-        if (type === 'KELUAR' && quantity > selectedPart.stock) {
+        if (parsedQuantity <= 0) throw new Error('Jumlah minimal 1.');
+        if (type === 'KELUAR' && parsedQuantity > selectedPart.stock) {
           throw new Error(`Stok tidak mencukupi! Sisa stok saat ini: ${selectedPart.stock} ${selectedPart.unit}`);
         }
       }
@@ -177,7 +179,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
             spare_part_id: targetPartId,
             requester_id: authUserId,
             type: type,
-            quantity: isNoPart ? 0 : quantity,
+            quantity: isNoPart ? 0 : parsedQuantity,
             notes: finalNotes,
             proof_image_url: uploadedImageUrl,
             status: 'PENDING',
@@ -367,11 +369,17 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
                 {type === 'MASUK' ? 'Jumlah Penambahan' : 'Jumlah Pengambilan'}
               </label>
               <input
-                type="number"
-                min={1}
-                max={type === 'KELUAR' && selectedPart ? selectedPart.stock : undefined}
+                type="text"
+                inputMode="numeric"
                 value={quantity}
-                onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+                  setQuantity(cleaned);
+                }}
+                onBlur={() => {
+                  if (quantity === '' || quantity === '0') setQuantity('1');
+                }}
+                placeholder="1"
                 disabled={submitting || compressing || !selectedPart}
                 className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400 font-bold"
                 required={!!selectedPart}
