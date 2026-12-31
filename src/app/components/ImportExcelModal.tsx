@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/app/lib/supabase';
+import { showToast } from '@/app/lib/toast';
 import * as XLSX from 'xlsx';
 import { 
   X, 
@@ -138,7 +139,7 @@ export default function ImportExcelModal({ isOpen, onClose, onSuccess }: ImportE
         if (error) throw error;
       }
 
-      alert(`Berhasil memperbarui & mengsinkronkan ${previewData.length} data spare part!`);
+      showToast(`Berhasil memperbarui & menyinkronkan ${previewData.length} data spare part.`, 'success');
 
       onSuccess();
       resetModal();
@@ -160,7 +161,7 @@ export default function ImportExcelModal({ isOpen, onClose, onSuccess }: ImportE
       }}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh]"
+        className="gp-modal bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* HEADER MODAL */}

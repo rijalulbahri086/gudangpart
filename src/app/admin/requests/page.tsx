@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import AppShell from '@/app/components/AppShell';
+import { showToast } from '@/app/lib/toast';
 
 interface StockRequest {
   id: string;
@@ -62,7 +63,7 @@ export default function AdminRequestsPage() {
         .maybeSingle();
 
       if (profile?.role !== 'ADMIN') {
-        alert('Akses ditolak! Halaman ini khusus untuk Admin.');
+        showToast('Akses ditolak! Halaman ini khusus untuk Admin.', 'error');
         router.replace('/');
         return;
       }
@@ -118,7 +119,7 @@ export default function AdminRequestsPage() {
       });
 
       if (!rpcError) {
-        alert('Request berhasil disetujui secara atomik & tercatat di histori!');
+        showToast('Pengajuan disetujui secara atomik & tercatat di histori.', 'success');
         fetchRequests();
         return;
       }
@@ -156,7 +157,7 @@ export default function AdminRequestsPage() {
             : currentStock - req.quantity;
 
         if (newStock < 0) {
-          alert(`Gagal: Sisa stok barang tidak mencukupi (tersedia: ${currentStock})!`);
+          showToast(`Gagal: Sisa stok barang tidak mencukupi (tersedia: ${currentStock}).`, 'error');
           setProcessingId(null);
           return;
         }
@@ -206,11 +207,11 @@ export default function AdminRequestsPage() {
         console.error('Gagal mencatat log:', logError.message);
       }
 
-      alert('Request berhasil disetujui & tercatat di Catatan Pergantian Mesin atas nama teknisi!');
+      showToast('Pengajuan berhasil disetujui & tercatat di histori.', 'success');
       fetchRequests();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan.';
-      alert(`Terjadi kesalahan: ${msg}`);
+      showToast(`Terjadi kesalahan: ${msg}`, 'error');
     } finally {
       setProcessingId(null);
     }
@@ -234,11 +235,11 @@ export default function AdminRequestsPage() {
 
       if (error) throw error;
 
-      alert('Pengajuan berhasil ditolak.');
+      showToast('Pengajuan berhasil ditolak.', 'info');
       fetchRequests();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan.';
-      alert(`Gagal menolak request: ${msg}`);
+      showToast(`Gagal menolak pengajuan: ${msg}`, 'error');
     } finally {
       setProcessingId(null);
     }

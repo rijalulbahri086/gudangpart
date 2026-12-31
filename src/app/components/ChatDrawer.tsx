@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '@/app/lib/supabase';
+import { showToast } from '@/app/lib/toast';
 import type { SparePart } from '@/types/gudang';
 import {
   Send,
@@ -225,7 +226,7 @@ export default function ChatDrawer({
       setPartSearch('');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal mengirim pesan.';
-      alert(msg);
+      showToast(msg, 'error');
     } finally {
       setSending(false);
     }

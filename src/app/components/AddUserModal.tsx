@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/app/lib/supabase';
+import { showToast } from '@/app/lib/toast';
 import {
   X,
   UserPlus,
@@ -261,13 +262,13 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
       setCopiedCredential(true);
       setTimeout(() => setCopiedCredential(false), 2000);
     } catch {
-      alert(text);
+      showToast(text, 'info');
     }
   };
 
   const handleDeleteUser = async (target: ManagedUser) => {
     if (target.id === currentUserId) {
-      alert('Anda tidak dapat menghapus akun Anda sendiri.');
+      showToast('Anda tidak dapat menghapus akun Anda sendiri.', 'error');
       return;
     }
 

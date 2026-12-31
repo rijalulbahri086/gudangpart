@@ -46,3 +46,101 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.55);
 }
+
+/* Unified Dark Mode surface & form control styling for form modals */
+.dark .gp-modal {
+  background-color: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .gp-modal .bg-white,
+.dark .gp-modal .bg-slate-50,
+.dark .gp-modal .bg-slate-50\/50,
+.dark .gp-modal .bg-slate-50\/80 {
+  background-color: #0f172a;
+}
+
+.dark .gp-modal .bg-slate-100 {
+  background-color: #1e293b;
+}
+
+.dark .gp-modal .border-slate-100,
+.dark .gp-modal .border-slate-200,
+.dark .gp-modal .border-slate-300 {
+  border-color: #1e293b;
+}
+
+.dark .gp-modal .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b;
+}
+
+.dark .gp-modal .text-slate-800,
+.dark .gp-modal .text-slate-900 {
+  color: #f1f5f9;
+}
+
+.dark .gp-modal .text-slate-700,
+.dark .gp-modal .text-slate-600 {
+  color: #cbd5e1;
+}
+
+.dark .gp-modal .text-slate-500 {
+  color: #94a3b8;
+}
+
+.dark .gp-modal input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+.dark .gp-modal select,
+.dark .gp-modal textarea {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .gp-modal input::placeholder,
+.dark .gp-modal textarea::placeholder {
+  color: #64748b !important;
+}
+
+.dark .gp-modal .bg-blue-50,
+.dark .gp-modal .bg-blue-50\/50,
+.dark .gp-modal .bg-blue-50\/80 {
+  background-color: rgba(37, 99, 235, 0.16);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.dark .gp-modal .text-blue-700,
+.dark .gp-modal .text-blue-800 {
+  color: #93c5fd;
+}
+
+.dark .gp-modal .bg-amber-50,
+.dark .gp-modal .bg-amber-50\/80 {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.dark .gp-modal .text-amber-700,
+.dark .gp-modal .text-amber-800 {
+  color: #fcd34d;
+}
+
+.dark .gp-modal .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.dark .gp-modal .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+.dark .gp-modal .bg-red-50,
+.dark .gp-modal .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.dark .gp-modal .text-red-600,
+.dark .gp-modal .text-rose-600 {
+  color: #fda4af;
+}

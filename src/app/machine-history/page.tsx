@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/app/components/AppShell';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { showToast } from '@/app/lib/toast';
 import { DETAILED_MACHINE_OPTIONS } from '@/constants/machines';
 import type { UserProfile, UserSession } from '@/types/gudang';
 
@@ -173,7 +174,7 @@ export default function MachineHistoryPage() {
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
-      alert('Ukuran file foto terlalu besar (maksimal 25 MB).');
+      showToast('Ukuran file foto terlalu besar (maksimal 25 MB).', 'error');
       return;
     }
 
@@ -216,17 +217,17 @@ export default function MachineHistoryPage() {
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentUser?.role !== 'ADMIN') {
-      alert('Akses ditolak! Hanya Admin yang dapat mencatat data pergantian mesin.');
+      showToast('Akses ditolak! Hanya Admin yang dapat mencatat data pergantian mesin.', 'error');
       return;
     }
 
     if (!manualPartName.trim()) {
-      alert('Nama part atau keterangan barang wajib diisi!');
+      showToast('Nama part atau keterangan barang wajib diisi.', 'error');
       return;
     }
 
     if (!selectedTechnicianId) {
-      alert('Pilih teknisi atau petugas yang bertugas!');
+      showToast('Pilih teknisi atau petugas yang bertugas.', 'error');
       return;
     }
 
@@ -308,7 +309,7 @@ export default function MachineHistoryPage() {
 
       if (logErr) throw new Error(`Gagal mencatat log stok: ${logErr.message}`);
 
-      alert('Catatan pergantian mesin berhasil disimpan!');
+      showToast('Catatan pergantian mesin berhasil disimpan.', 'success');
       setIsManualModalOpen(false);
       setManualPartName('');
       setManualQty('1');
@@ -318,7 +319,7 @@ export default function MachineHistoryPage() {
       fetchMachineLogs();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan data.';
-      alert(msg);
+      showToast(msg, 'error');
       console.error('Submit manual history error:', err);
     } finally {
       setManualSubmitting(false);
@@ -540,7 +541,7 @@ export default function MachineHistoryPage() {
           }}
         >
           <div
-            className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
+            className="gp-modal bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 sticky top-0 bg-white z-10">

@@ -37,6 +37,7 @@ import AddUserModal from '@/app/components/AddUserModal';
 import AddPartModal from '@/app/components/AddPartModal';
 import ChatDrawer from '@/app/components/ChatDrawer';
 import { exportFullBackupExcel } from '@/app/lib/exportBackupExcel';
+import { showToast } from '@/app/lib/toast';
 import { DASHBOARD_MACHINE_FILTER_LIST } from '@/constants/machines';
 import type { SparePart, UserSession } from '@/types/gudang';
 
@@ -173,7 +174,7 @@ export default function DashboardPage() {
   // 3. Fungsi Hapus Barang (Khusus Admin)
   const handleDeletePart = async (id: string, imageUrl: string | null, name: string) => {
     if (currentUser?.role !== 'ADMIN') {
-      alert('Akses ditolak! Hanya Admin yang dapat menghapus barang.');
+      showToast('Akses ditolak! Hanya Admin yang dapat menghapus barang.', 'error');
       return;
     }
 
@@ -199,11 +200,11 @@ export default function DashboardPage() {
       const { error } = await supabase.from('spare_parts').delete().eq('id', id);
       if (error) throw error;
 
-      alert('Barang berhasil dihapus dari sistem.');
+      showToast('Barang berhasil dihapus dari katalog.', 'success');
       fetchSpareParts();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan.';
-      alert(`Gagal menghapus barang: ${msg}`);
+      showToast(`Gagal menghapus barang: ${msg}`, 'error');
     }
   };
 
@@ -281,12 +282,13 @@ export default function DashboardPage() {
     setExportingBackup(true);
     try {
       const summary = await exportFullBackupExcel();
-      alert(
-        `Backup Excel berhasil diunduh!\n\nFile: ${summary.fileName}\n• Katalog Part: ${summary.partsCount} item\n• Audit Log Stok: ${summary.logsCount} baris\n• Pergantian Mesin: ${summary.machineHistoryCount} baris\n• Semua Request: ${summary.requestsCount} baris\n• Diskusi Tim: ${summary.chatsCount} pesan`
+      showToast(
+        `Backup Excel berhasil diunduh (${summary.fileName}): ${summary.partsCount} part, ${summary.logsCount} log, ${summary.requestsCount} pengajuan.`,
+        'success'
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor backup data.';
-      alert(`Export gagal: ${msg}`);
+      showToast(`Export gagal: ${msg}`, 'error');
     } finally {
       setExportingBackup(false);
     }

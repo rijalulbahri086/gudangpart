@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Camera, Image as ImageIcon, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { showToast } from '@/app/lib/toast';
 import { MASTER_MACHINE_LIST } from '@/constants/machines';
 import type { SparePart } from '@/types/gudang';
 
@@ -166,7 +167,7 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
         throw new Error(`Gagal memperbarui data: ${updateError.message}`);
       }
 
-      alert('Berhasil memperbarui data master spare part!');
+      showToast('Data master spare part berhasil diperbarui.', 'success');
       onSuccess();
       handleClose();
     } catch (err: unknown) {
@@ -185,7 +186,7 @@ export default function EditPartModal({ isOpen, onClose, item, onSuccess }: Edit
       }}
     >
       <div
-        className="relative flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="gp-modal relative flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">

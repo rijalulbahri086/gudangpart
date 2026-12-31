@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Camera, Image as ImageIcon, Loader2, PackagePlus, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { showToast } from '@/app/lib/toast';
 import { MASTER_MACHINE_LIST } from '@/constants/machines';
 
 interface AddPartModalProps {
@@ -186,7 +187,7 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
         throw new Error(`Gagal menyimpan data barang: ${insertError.message}`);
       }
 
-      alert('Berhasil menambahkan master spare part baru!');
+      showToast('Master spare part baru berhasil ditambahkan.', 'success');
       resetForm();
       onSuccess();
       onClose();
@@ -207,7 +208,7 @@ export default function AddPartModal({ isOpen, onClose, onSuccess }: AddPartModa
       }}
     >
       <div
-        className="relative flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="gp-modal relative flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* HEADER MODAL */}

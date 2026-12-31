@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import { X, Loader2, Package, Wrench, Search, Check, Cpu, Camera, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { compressImage } from '@/app/lib/imageCompressor';
+import { showToast } from '@/app/lib/toast';
 import { DETAILED_MACHINE_OPTIONS } from '@/constants/machines';
 import type { SparePartSummary } from '@/types/gudang';
 
@@ -190,10 +191,11 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
 
       if (reqErr) throw new Error(`Gagal mengirim request: ${reqErr.message}`);
 
-      alert(
+      showToast(
         type === 'MASUK'
-          ? 'Request penambahan stok berhasil dikirim! Menunggu persetujuan (approval) Admin.'
-          : 'Request pengambilan part berhasil dikirim! Menunggu persetujuan (approval) Admin.'
+          ? 'Pengajuan penambahan stok berhasil dikirim. Menunggu persetujuan Admin.'
+          : 'Pengajuan pengambilan part berhasil dikirim. Menunggu persetujuan Admin.',
+        'success'
       );
       onSuccess();
       onClose();
@@ -213,7 +215,7 @@ export default function RequestModal({ isOpen, item, type, onClose, onSuccess }:
       }}
     >
       <div
-        className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
+        className="gp-modal bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[90vh] overflow-y-auto"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4 sticky top-0 bg-white dark:bg-slate-900 z-10">
