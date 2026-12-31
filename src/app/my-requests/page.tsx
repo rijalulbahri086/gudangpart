@@ -165,12 +165,21 @@ export default function MyRequestsPage() {
           </div>
         ) : (
           <div className="space-y-3.5">
-            {requests.map((req) => (
+            {requests.map((req) => {
+              const rawNotes = req.notes || '';
+              const legacyPhotoMatch = rawNotes.match(/Foto:\s*(https?:\/\/[^\s]+)/i);
+              const proofUrl = req.proof_image_url || legacyPhotoMatch?.[1] || null;
+              const cleanNotes = rawNotes
+                .replace(/\|?\s*Foto:\s*https?:\/\/[^\s]+/gi, '')
+                .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+                .trim();
+
+              return (
               <div
                 key={req.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 overflow-hidden"
               >
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 min-w-0 w-full space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -190,9 +199,9 @@ export default function MyRequestsPage() {
                     </span>
                   </div>
 
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 break-words [overflow-wrap:anywhere]">
                     <Package className="w-5 h-5 text-blue-500 shrink-0" />
-                    {req.spare_parts?.name || 'Maintenance / Tanpa Part'}
+                    <span className="min-w-0">{req.spare_parts?.name || 'Maintenance / Tanpa Part'}</span>
                   </h3>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
@@ -216,21 +225,21 @@ export default function MyRequestsPage() {
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                    <b>Alasan:</b> &quot;{req.notes}&quot;
+                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 break-words [overflow-wrap:anywhere]">
+                    <b>Alasan:</b> &quot;{cleanNotes || 'Tanpa alasan.'}&quot;
                   </p>
                 </div>
 
-                {req.proof_image_url ? (
+                {proofUrl ? (
                   <a
-                    href={req.proof_image_url}
+                    href={proofUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="relative group w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center p-0.5 self-start sm:self-center"
                     title="Klik untuk melihat foto bukti"
                   >
                     <img
-                      src={req.proof_image_url}
+                      src={proofUrl}
                       alt="Bukti Request"
                       className="max-w-full max-h-full object-contain group-hover:scale-105 transition"
                     />
@@ -242,7 +251,8 @@ export default function MyRequestsPage() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

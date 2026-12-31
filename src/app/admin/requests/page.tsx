@@ -288,13 +288,20 @@ export default function AdminRequestsPage() {
           <div className="space-y-3.5">
             {requests.map((req) => {
               const isPending = req.status === 'PENDING';
+              const rawNotes = req.notes || '';
+              const legacyPhotoMatch = rawNotes.match(/Foto:\s*(https?:\/\/[^\s]+)/i);
+              const proofUrl = req.proof_image_url || legacyPhotoMatch?.[1] || null;
+              const cleanNotes = rawNotes
+                .replace(/\|?\s*Foto:\s*https?:\/\/[^\s]+/gi, '')
+                .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+                .trim();
 
               return (
                 <div
                   key={req.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden"
                 >
-                  <div className="flex-1 space-y-2">
+                  <div className="flex-1 min-w-0 w-full space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -326,20 +333,22 @@ export default function AdminRequestsPage() {
                       </span>
                     </div>
 
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 break-words [overflow-wrap:anywhere]">
                       <Package className="w-5 h-5 text-blue-500 shrink-0" />
-                      {req.spare_parts?.name || (req.spare_part_id ? 'Barang Dihapus' : 'Maintenance / Tanpa Part')}
+                      <span className="min-w-0">
+                        {req.spare_parts?.name || (req.spare_part_id ? 'Barang Dihapus' : 'Maintenance / Tanpa Part')}
+                      </span>
                     </h3>
 
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
                       <div className="flex items-center gap-1">
-                        <User className="w-4 h-4 text-slate-400" />
+                        <User className="w-4 h-4 text-slate-400 shrink-0" />
                         <span>
                           Pemohon: <b>{req.requester?.full_name || 'Teknisi'}</b>
                         </span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <FileText className="w-4 h-4 text-slate-400" />
+                        <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                         <span>
                           Jumlah:{' '}
                           <b className="text-blue-600 dark:text-blue-400 tabular-nums">
@@ -355,22 +364,22 @@ export default function AdminRequestsPage() {
                       </div>
                     )}
 
-                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                      <b>Catatan Pemohon:</b> &quot;{req.notes || 'Tanpa alasan.'}&quot;
+                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 break-words [overflow-wrap:anywhere]">
+                      <b>Catatan Pemohon:</b> &quot;{cleanNotes || 'Tanpa alasan.'}&quot;
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800">
-                    {req.proof_image_url && (
+                  <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800 shrink-0">
+                    {proofUrl && (
                       <a
-                        href={req.proof_image_url}
+                        href={proofUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center p-0.5"
                         title="Lihat foto bukti"
                       >
                         <img
-                          src={req.proof_image_url}
+                          src={proofUrl}
                           alt="Bukti"
                           className="max-w-full max-h-full object-contain"
                         />

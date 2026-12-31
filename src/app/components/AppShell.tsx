@@ -164,7 +164,7 @@ export default function AppShell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* DESKTOP SIDEBAR */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30">
         {/* Brand */}
@@ -428,97 +428,97 @@ export default function AppShell({
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION — SELALU FIXED DI SEMUA HALAMAN */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
+      {/* MOBILE BOTTOM NAVIGATION — SELALU FIXED & SERAGAM 5 TAB DI SEMUA HALAMAN */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5 h-16 w-full max-w-lg mx-auto px-1">
           <Link
             href="/"
-            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+            className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
               isActive('/')
                 ? 'text-blue-600 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <Package className="w-5 h-5" />
-            <span>Katalog</span>
+            <Package className="w-5 h-5 shrink-0" />
+            <span className="truncate max-w-full">Katalog</span>
           </Link>
 
           <Link
             href="/machine-history"
-            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+            className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
               isActive('/machine-history')
                 ? 'text-blue-600 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <Settings2 className="w-5 h-5" />
-            <span>Mesin</span>
+            <Settings2 className="w-5 h-5 shrink-0" />
+            <span className="truncate max-w-full">Mesin</span>
           </Link>
 
           <Link
             href="/machine-manuals"
-            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+            className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
               isActive('/machine-manuals')
                 ? 'text-blue-600 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <BookOpen className="w-5 h-5" />
-            <span>Manual</span>
+            <BookOpen className="w-5 h-5 shrink-0" />
+            <span className="truncate max-w-full">Manual</span>
           </Link>
 
           {isAdmin ? (
             <Link
               href="/admin/requests"
-              className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+              className={`min-w-0 px-0.5 relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
                 isActive('/admin/requests')
                   ? 'text-amber-600 dark:text-amber-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <div className="relative">
-                <ShieldCheck className="w-5 h-5" />
+                <ShieldCheck className="w-5 h-5 shrink-0" />
                 {pendingCount > 0 && (
                   <span className="absolute -top-1 -right-2 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
                     {pendingCount}
                   </span>
                 )}
               </div>
-              <span>Persetujuan</span>
+              <span className="truncate max-w-full">Persetujuan</span>
             </Link>
           ) : isLoggedIn ? (
             <Link
               href="/my-requests"
-              className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+              className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
                 isActive('/my-requests')
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Inbox className="w-5 h-5" />
-              <span>Pengajuan</span>
+              <Inbox className="w-5 h-5 shrink-0" />
+              <span className="truncate max-w-full">Pengajuan</span>
             </Link>
           ) : (
             <Link
               href="/stock-logs"
-              className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
+              className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
                 isActive('/stock-logs')
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <History className="w-5 h-5" />
-              <span>Audit</span>
+              <History className="w-5 h-5 shrink-0" />
+              <span className="truncate max-w-full">Audit</span>
             </Link>
           )}
 
           <button
             type="button"
             onClick={() => setIsMoreOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
+            className="min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
           >
-            <Menu className="w-5 h-5" />
-            <span>Menu</span>
+            <Menu className="w-5 h-5 shrink-0" />
+            <span className="truncate max-w-full">Menu</span>
           </button>
         </div>
       </nav>

@@ -21,6 +21,12 @@
   --ink-primary: #f1f5f9;
 }
 
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
