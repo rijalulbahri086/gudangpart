@@ -25,6 +25,7 @@ import {
   Clock,
   Layers,
   Ban,
+  Download,
 } from 'lucide-react';
 
 import AppShell from '@/app/components/AppShell';
@@ -35,6 +36,7 @@ import ImportExcelModal from '@/app/components/ImportExcelModal';
 import AddUserModal from '@/app/components/AddUserModal';
 import AddPartModal from '@/app/components/AddPartModal';
 import ChatDrawer from '@/app/components/ChatDrawer';
+import { exportFullBackupExcel } from '@/app/lib/exportBackupExcel';
 import { DASHBOARD_MACHINE_FILTER_LIST } from '@/constants/machines';
 import type { SparePart, UserSession } from '@/types/gudang';
 
@@ -62,6 +64,7 @@ export default function DashboardPage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState<boolean>(false);
   const [isAddPartModalOpen, setIsAddPartModalOpen] = useState<boolean>(false);
+  const [exportingBackup, setExportingBackup] = useState<boolean>(false);
 
   // Detail & Action Modal States
   const [selectedDetailItem, setSelectedDetailItem] = useState<SparePart | null>(null);
@@ -272,6 +275,23 @@ export default function DashboardPage() {
     setStockFilter('ALL');
   };
 
+  const handleExportBackup = async () => {
+    if (exportingBackup) return;
+    setIsAdminMenuOpen(false);
+    setExportingBackup(true);
+    try {
+      const summary = await exportFullBackupExcel();
+      alert(
+        `Backup Excel berhasil diunduh!\n\nFile: ${summary.fileName}\n• Katalog Part: ${summary.partsCount} item\n• Audit Log Stok: ${summary.logsCount} baris\n• Pergantian Mesin: ${summary.machineHistoryCount} baris\n• Semua Request: ${summary.requestsCount} baris\n• Diskusi Tim: ${summary.chatsCount} pesan`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengekspor backup data.';
+      alert(`Export gagal: ${msg}`);
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
   const headerActions = (
     <div className="flex items-center gap-2">
       {isLoggedIn && (
@@ -300,14 +320,24 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => setIsAdminMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+              disabled={exportingBackup}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition disabled:opacity-60"
             >
-              <span>Kelola</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              {exportingBackup ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                  <span>Mengekspor...</span>
+                </>
+              ) : (
+                <>
+                  <span>Kelola</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </>
+              )}
             </button>
 
             {isAdminMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50">
+              <div className="absolute right-0 mt-2 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50">
                 <button
                   type="button"
                   onClick={() => {
@@ -318,6 +348,15 @@ export default function DashboardPage() {
                 >
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>Import Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={exportingBackup}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>Export Backup Excel</span>
                 </button>
                 <button
                   type="button"
@@ -339,20 +378,35 @@ export default function DashboardPage() {
   );
 
   const mobileExtraActions = isAdmin ? (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setIsImportModalOpen(true)}
+          className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+        >
+          <FileSpreadsheet className="w-4 h-4" /> Import Excel
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsAddUserModalOpen(true)}
+          className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
+        >
+          <UserPlus className="w-4 h-4" /> Tambah User
+        </button>
+      </div>
       <button
         type="button"
-        onClick={() => setIsImportModalOpen(true)}
-        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+        onClick={handleExportBackup}
+        disabled={exportingBackup}
+        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 disabled:opacity-50"
       >
-        <FileSpreadsheet className="w-4 h-4" /> Import Excel
-      </button>
-      <button
-        type="button"
-        onClick={() => setIsAddUserModalOpen(true)}
-        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400"
-      >
-        <UserPlus className="w-4 h-4" /> Tambah User
+        {exportingBackup ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <Download className="w-4 h-4" />
+        )}
+        <span>{exportingBackup ? 'Mengekspor Backup...' : 'Export Backup Excel (Semua Data)'}</span>
       </button>
     </div>
   ) : undefined;
