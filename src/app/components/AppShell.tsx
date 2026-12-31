@@ -165,8 +165,8 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      {/* DESKTOP SIDEBAR */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30">
+      {/* DESKTOP & TABLET SIDEBAR */}
+      <aside className="hidden md:flex md:w-60 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30">
         {/* Brand */}
         <div className="h-16 px-5 flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
           <Link href="/" className="flex items-center gap-3 group">
@@ -368,14 +368,14 @@ export default function AppShell({
       </aside>
 
       {/* MAIN COLUMN */}
-      <div className="lg:pl-64 flex flex-col min-h-screen">
+      <div className="md:pl-60 lg:pl-64 flex flex-col min-h-screen min-w-0">
         {/* TOP BAR */}
         <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
           <div className="h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <Link
                 href="/"
-                className="lg:hidden w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm"
+                className="md:hidden w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm"
               >
                 <Package className="w-4 h-4" />
               </Link>
@@ -396,11 +396,11 @@ export default function AppShell({
                 <button
                   type="button"
                   onClick={() => setIsChatOpen(true)}
-                  className="inline-flex items-center gap-1.5 p-2 lg:px-3 lg:py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 lg:bg-slate-100 lg:dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hover:bg-slate-200/80 lg:dark:hover:bg-slate-700 transition"
+                  className="inline-flex items-center gap-1.5 p-2 md:px-3 md:py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 md:bg-slate-100 md:dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 md:hover:bg-slate-200/80 md:dark:hover:bg-slate-700 transition"
                   title="Diskusi Tim"
                 >
-                  <MessageSquare className="w-5 h-5 lg:w-4 lg:h-4 text-blue-600 dark:text-blue-400" />
-                  <span className="hidden lg:inline">Diskusi</span>
+                  <MessageSquare className="w-5 h-5 md:w-4 md:h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="hidden md:inline">Diskusi</span>
                 </button>
               )}
 
@@ -409,7 +409,7 @@ export default function AppShell({
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                className="md:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                 title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
               >
                 {theme === 'dark' ? (
@@ -423,13 +423,13 @@ export default function AppShell({
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8">
+        <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 md:pb-8">
           {children}
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION — SELALU FIXED & SERAGAM 5 TAB DI SEMUA HALAMAN */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]">
+      {/* MOBILE BOTTOM NAVIGATION — SELALU FIXED & SERAGAM 5 TAB DI LAYAR HP (< 768px) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-5 h-16 w-full max-w-lg mx-auto px-1">
           <Link
             href="/"
@@ -526,7 +526,7 @@ export default function AppShell({
       {/* MOBILE MORE SHEET — KONSISTEN DI SEMUA HALAMAN */}
       {isMoreOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end"
+          className="md:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end"
           onClick={() => setIsMoreOpen(false)}
         >
           <div

@@ -324,7 +324,7 @@ export default function MachineManualsPage() {
               Belum ada spare part yang didaftarkan khusus untuk mesin {selectedMachine}.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 min-[900px]:grid-cols-3 gap-3">
               {filteredParts.map((part) => {
                 const isOut = Number(part.stock) <= 0;
                 const isLow = Number(part.stock) > 0 && Number(part.stock) <= Number(part.min_stock);

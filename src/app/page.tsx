@@ -271,7 +271,7 @@ export default function DashboardPage() {
     >
       <div className="space-y-5">
         {/* KPI SUMMARY STRIP */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <section className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">
           <button
             type="button"
             onClick={() => setStockFilter('ALL')}
@@ -520,7 +520,7 @@ export default function DashboardPage() {
           </div>
         ) : viewMode === 'GRID' ? (
           /* TAMPILAN 1: GRID KARTU — FRAME 4:3 OBJECT-CONTAIN (AMAN UNTUK FOTO VERTIKAL & HORIZONTAL) */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 min-[900px]:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredItems.map((item) => {
               const stock = Number(item.stock) || 0;
               const minStock = Number(item.min_stock) || 0;

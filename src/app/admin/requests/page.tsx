@@ -299,7 +299,7 @@ export default function AdminRequestsPage() {
               return (
                 <div
                   key={req.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden"
                 >
                   <div className="flex-1 min-w-0 w-full space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +369,7 @@ export default function AdminRequestsPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800 shrink-0">
+                  <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800 shrink-0">
                     {proofUrl && (
                       <a
                         href={proofUrl}
